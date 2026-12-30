@@ -6,7 +6,30 @@ export const dynamic = 'force-dynamic';
 
 type DojoIntro = { title?: string; body?: string };
 type Club = { name?: string; address?: string; schedule?: string; note?: string };
-type Coach = { name?: string; belt?: string; bio?: string; photo_url?: string | null };
+type Coach = {
+  name?: string; belt?: string; bio?: string; photo_url?: string | null;
+  facebook?: string; tiktok?: string; phone?: string; email?: string;
+};
+
+function SocialIcons({ c }: { c: Coach }) {
+  const items: { href: string; label: string; icon: string }[] = [];
+  if (c.facebook) items.push({ href: c.facebook, label: 'Facebook', icon: 'f' });
+  if (c.tiktok) items.push({ href: c.tiktok, label: 'TikTok', icon: '♪' });
+  if (c.phone) items.push({ href: `tel:${c.phone}`, label: 'Gọi điện', icon: '☎' });
+  if (c.email) items.push({ href: `mailto:${c.email}`, label: 'Email', icon: '✉' });
+  if (!items.length) return null;
+  return (
+    <div className="flex gap-1.5 mt-1.5">
+      {items.map((it) => (
+        <a key={it.label} href={it.href} target={it.href.startsWith('http') ? '_blank' : undefined}
+           rel={it.href.startsWith('http') ? 'noopener noreferrer' : undefined} title={it.label}
+           className="w-6 h-6 rounded-full border border-black/15 flex items-center justify-center text-xs text-ink/60 hover:border-navy hover:text-navy flex-none">
+          {it.icon}
+        </a>
+      ))}
+    </div>
+  );
+}
 type Registration = { steps?: string[] };
 
 export default async function AboutPage() {
@@ -64,6 +87,7 @@ export default async function AboutPage() {
                 <h3 className="font-bold">{c.name}</h3>
                 {c.belt && <p className="text-xs text-gold font-bold">{c.belt}</p>}
                 {c.bio && <p className="text-sm text-ink/70 mt-1">{c.bio}</p>}
+                <SocialIcons c={c} />
               </div>
             </div>
           )) : <p className="text-ink/50">(chưa có thông tin HLV)</p>}

@@ -3,21 +3,56 @@
 import { useState, useTransition } from 'react';
 import { saveContent, uploadContentPhoto } from './actions';
 
+type HomeContent = {
+  hero_eyebrow?: string; hero_title?: string; hero_image?: string | null;
+  group_photo?: string | null;
+  intro_heading?: string; intro_body?: string; intro_cta_text?: string;
+  training_photo?: string | null;
+  cta2_heading?: string; cta2_body?: string; cta2_button_text?: string;
+  connect_heading?: string; connect_button_text?: string;
+};
 type DojoIntro = { title: string; body: string };
 type Club = { name: string; address: string; schedule: string };
-type Coach = { name: string; belt: string; bio: string; photo_url: string | null };
+type Coach = {
+  name: string; belt: string; bio: string; photo_url: string | null;
+  facebook?: string; tiktok?: string; phone?: string; email?: string;
+};
 type Registration = { steps: string[] };
 
+function PhotoField({
+  label, url, onUpload,
+}: { label: string; url?: string | null; onUpload: (url: string) => void }) {
+  const [pending, start] = useTransition();
+  return (
+    <div className="flex items-center gap-2">
+      <div className="w-16 h-16 rounded-lg bg-black/5 flex items-center justify-center overflow-hidden flex-none">
+        {url ? <img src={url} alt="" className="w-full h-full object-cover" /> : '🖼️'}
+      </div>
+      <label className="field text-xs flex-1">
+        {label}
+        <input type="file" accept="image/*" disabled={pending} onChange={(e) => {
+          const f = e.target.files?.[0]; if (!f) return;
+          const fd = new FormData(); fd.set('photo', f);
+          start(async () => { onUpload(await uploadContentPhoto(fd)); });
+        }} />
+      </label>
+    </div>
+  );
+}
+
 export default function NoiDungClient({
-  dojoIntro, clubs, coaches, registration,
-}: { dojoIntro: DojoIntro; clubs: Club[]; coaches: Coach[]; registration: Registration }) {
+  home, dojoIntro, clubs, coaches, registration,
+}: { home: HomeContent; dojoIntro: DojoIntro; clubs: Club[]; coaches: Coach[]; registration: Registration }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
 
+  const [homeState, setHomeState] = useState<HomeContent>(home);
   const [intro, setIntro] = useState(dojoIntro);
   const [clubList, setClubList] = useState<Club[]>(clubs.length ? clubs : [{ name: '', address: '', schedule: '' }]);
-  const [coachList, setCoachList] = useState<Coach[]>(coaches.length ? coaches : [{ name: '', belt: '', bio: '', photo_url: null }]);
+  const [coachList, setCoachList] = useState<Coach[]>(
+    coaches.length ? coaches : [{ name: '', belt: '', bio: '', photo_url: null }]
+  );
   const [steps, setSteps] = useState<string>(registration.steps.join('\n'));
 
   function act(label: string, fn: () => Promise<any>) {
@@ -30,12 +65,60 @@ export default function NoiDungClient({
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="font-extrabold text-lg">Chỉnh sửa trang Giới thiệu</h1>
+      <h1 className="font-extrabold text-lg">Chỉnh sửa nội dung trang web</h1>
       {error && <p className="text-sm text-danger font-semibold">{error}</p>}
       {saved && !error && <p className="text-sm text-good font-semibold">{saved}</p>}
 
+      <section className="card flex flex-col gap-3">
+        <h2 className="font-bold">Trang chủ — Ảnh bìa (Hero)</h2>
+        <div className="grid sm:grid-cols-2 gap-3">
+          <label className="field text-xs">Dòng nhỏ phía trên tiêu đề
+            <input value={homeState.hero_eyebrow || ''} onChange={(e) => setHomeState({ ...homeState, hero_eyebrow: e.target.value })} />
+          </label>
+          <label className="field text-xs">Tiêu đề lớn
+            <input value={homeState.hero_title || ''} onChange={(e) => setHomeState({ ...homeState, hero_title: e.target.value })} />
+          </label>
+        </div>
+        <PhotoField label="Ảnh nền bìa" url={homeState.hero_image} onUpload={(url) => setHomeState((h) => ({ ...h, hero_image: url }))} />
+        <PhotoField label="Ảnh toàn đội (dưới ảnh bìa)" url={homeState.group_photo} onUpload={(url) => setHomeState((h) => ({ ...h, group_photo: url }))} />
+
+        <h3 className="font-bold text-sm mt-2">Đoạn giới thiệu ngắn</h3>
+        <label className="field text-xs">Tiêu đề
+          <input value={homeState.intro_heading || ''} onChange={(e) => setHomeState({ ...homeState, intro_heading: e.target.value })} />
+        </label>
+        <label className="field text-xs">Nội dung
+          <textarea rows={4} value={homeState.intro_body || ''} onChange={(e) => setHomeState({ ...homeState, intro_body: e.target.value })} />
+        </label>
+        <label className="field text-xs">Chữ trên nút kêu gọi hành động
+          <input value={homeState.intro_cta_text || ''} onChange={(e) => setHomeState({ ...homeState, intro_cta_text: e.target.value })} />
+        </label>
+
+        <PhotoField label="Ảnh buổi tập (giữa trang)" url={homeState.training_photo} onUpload={(url) => setHomeState((h) => ({ ...h, training_photo: url }))} />
+
+        <h3 className="font-bold text-sm mt-2">Khối kêu gọi hành động thứ 2</h3>
+        <label className="field text-xs">Tiêu đề
+          <input value={homeState.cta2_heading || ''} onChange={(e) => setHomeState({ ...homeState, cta2_heading: e.target.value })} />
+        </label>
+        <label className="field text-xs">Nội dung
+          <textarea rows={3} value={homeState.cta2_body || ''} onChange={(e) => setHomeState({ ...homeState, cta2_body: e.target.value })} />
+        </label>
+        <label className="field text-xs">Chữ trên nút
+          <input value={homeState.cta2_button_text || ''} onChange={(e) => setHomeState({ ...homeState, cta2_button_text: e.target.value })} />
+        </label>
+
+        <h3 className="font-bold text-sm mt-2">Khối kết nối (cuối trang)</h3>
+        <label className="field text-xs">Tiêu đề
+          <input value={homeState.connect_heading || ''} onChange={(e) => setHomeState({ ...homeState, connect_heading: e.target.value })} />
+        </label>
+        <label className="field text-xs">Chữ trên nút
+          <input value={homeState.connect_button_text || ''} onChange={(e) => setHomeState({ ...homeState, connect_button_text: e.target.value })} />
+        </label>
+
+        <button className="btn btn-primary w-fit" disabled={pending} onClick={() => act('Trang chủ', () => saveContent('home', homeState))}>Lưu Trang chủ</button>
+      </section>
+
       <section className="card flex flex-col gap-2">
-        <h2 className="font-bold">Giới thiệu võ đường</h2>
+        <h2 className="font-bold">Giới thiệu võ đường (trang Giới thiệu)</h2>
         <label className="field">Tiêu đề<input value={intro.title} onChange={(e) => setIntro({ ...intro, title: e.target.value })} /></label>
         <label className="field">Nội dung<textarea rows={4} value={intro.body} onChange={(e) => setIntro({ ...intro, body: e.target.value })} /></label>
         <button className="btn btn-primary w-fit" disabled={pending} onClick={() => act('Giới thiệu võ đường', () => saveContent('dojo_intro', intro))}>Lưu</button>
@@ -60,7 +143,7 @@ export default function NoiDungClient({
       <section className="card flex flex-col gap-3">
         <h2 className="font-bold">Đội ngũ HLV</h2>
         {coachList.map((c, i) => (
-          <div key={i} className="grid sm:grid-cols-5 gap-2 items-end border-b pb-3 last:border-0">
+          <div key={i} className="grid sm:grid-cols-6 gap-2 items-end border-b pb-3 last:border-0">
             <div className="flex items-center gap-2 sm:col-span-1">
               <div className="w-12 h-12 rounded-lg bg-black/5 flex items-center justify-center overflow-hidden flex-none">
                 {c.photo_url ? <img src={c.photo_url} alt="" className="w-full h-full object-cover" /> : '👤'}
@@ -75,9 +158,13 @@ export default function NoiDungClient({
               }} />
             </div>
             <label className="field text-xs">Tên<input value={c.name} onChange={(e) => setCoachList(coachList.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} /></label>
-            <label className="field text-xs">Cấp đai<input value={c.belt} onChange={(e) => setCoachList(coachList.map((x, j) => j === i ? { ...x, belt: e.target.value } : x))} /></label>
-            <label className="field text-xs sm:col-span-1">Giới thiệu<input value={c.bio} onChange={(e) => setCoachList(coachList.map((x, j) => j === i ? { ...x, bio: e.target.value } : x))} /></label>
+            <label className="field text-xs">Chức danh / cấp đai<input value={c.belt} onChange={(e) => setCoachList(coachList.map((x, j) => j === i ? { ...x, belt: e.target.value } : x))} /></label>
+            <label className="field text-xs">Giới thiệu<input value={c.bio} onChange={(e) => setCoachList(coachList.map((x, j) => j === i ? { ...x, bio: e.target.value } : x))} /></label>
+            <label className="field text-xs">Facebook<input value={c.facebook || ''} onChange={(e) => setCoachList(coachList.map((x, j) => j === i ? { ...x, facebook: e.target.value } : x))} /></label>
             <button className="btn btn-sm btn-danger" onClick={() => setCoachList(coachList.filter((_, j) => j !== i))}>Xoá</button>
+            <label className="field text-xs">TikTok<input value={c.tiktok || ''} onChange={(e) => setCoachList(coachList.map((x, j) => j === i ? { ...x, tiktok: e.target.value } : x))} /></label>
+            <label className="field text-xs">Số điện thoại<input value={c.phone || ''} onChange={(e) => setCoachList(coachList.map((x, j) => j === i ? { ...x, phone: e.target.value } : x))} /></label>
+            <label className="field text-xs sm:col-span-2">Email<input value={c.email || ''} onChange={(e) => setCoachList(coachList.map((x, j) => j === i ? { ...x, email: e.target.value } : x))} /></label>
           </div>
         ))}
         <div className="flex gap-2">

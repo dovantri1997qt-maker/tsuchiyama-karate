@@ -15,6 +15,7 @@ export async function saveContent(key: string, value: unknown) {
   const supabase = createClient();
   const { error } = await supabase.from('site_content').upsert({ key, value }, { onConflict: 'key' });
   if (error) throw new Error(error.message);
+  revalidatePath('/');
   revalidatePath('/gioi-thieu');
   revalidatePath('/quan-tri/noi-dung');
 }

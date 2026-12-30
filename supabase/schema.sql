@@ -251,6 +251,26 @@ comment on view public.members_public is
   'Cố ý dùng SECURITY DEFINER (owner bỏ qua RLS của members) để chỉ lộ ra các cột an toàn, công khai liệt kê trong view — không có cột nhạy cảm (phụ huynh, điện thoại, ghi chú). Supabase linter báo "Security Definer View" ở mức ERROR cho view này — đây là thiết kế có chủ đích, không phải lỗi, có thể bỏ qua cảnh báo này.';
 
 -- ============================================================================
+-- GRANT quyền SQL cơ bản cho các vai trò anon/authenticated.
+-- Bắt buộc phải có bước này khi tạo bảng bằng migration SQL thuần (không qua
+-- Table Editor của Supabase, vốn tự động thêm GRANT) — thiếu GRANT sẽ khiến
+-- PostgREST trả lỗi "permission denied for table ..." ở TẦNG QUYỀN SQL, xảy ra
+-- TRƯỚC CẢ KHI RLS được xét tới, dù các policy RLS đã viết đúng.
+grant select, insert, update, delete on table public.profiles to authenticated;
+grant select, insert, update, delete on table public.members to authenticated;
+grant select, insert, update, delete on table public.dues to authenticated;
+grant select, insert, update, delete on table public.expenses to authenticated;
+grant select, insert, update, delete on table public.income to authenticated;
+grant select, insert, update, delete on table public.practice to authenticated;
+grant select, insert, update, delete on table public.posts to authenticated;
+grant select, insert, update, delete on table public.site_content to authenticated;
+grant select, insert, update, delete on table public.settings to authenticated;
+
+grant select on table public.posts to anon;
+grant select on table public.site_content to anon;
+grant select on table public.settings to anon;
+
+-- ============================================================================
 -- XONG. Tiếp theo: tạo tài khoản ADMIN đầu tiên bằng tay (xem README mục 4),
 -- rồi vào Supabase → Table editor → profiles, sửa role của tài khoản đó thành 'admin'.
 -- ============================================================================

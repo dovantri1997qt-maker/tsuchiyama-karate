@@ -32,10 +32,11 @@ export default function QuyClient({
         const leaveYear = m.leave_date ? Number(m.leave_date.slice(0, 4)) : null;
         if (joinYear && joinYear > year) return false;
         if (m.status === 'Đã nghỉ' && leaveYear && leaveYear < year) return false;
+        if (statusFilter !== 'all' && m.status !== statusFilter) return false;
         return true;
       })
       .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-  }, [members, year]);
+  }, [members, year, statusFilter]);
 
   const months = Array.from({ length: 12 }, (_, i) => i + 1);
   const duesYear = useMemo(() => dues.filter((d) => d.year === year), [dues, year]);
@@ -108,11 +109,21 @@ export default function QuyClient({
 
       {tab === 'quy' && (
         <div className="card overflow-x-auto">
-          <p className="text-xs text-ink/50 mb-2">
-            {canEdit ? 'Bấm vào ô để chuyển lần lượt qua các ký hiệu bên dưới, bấm hết vòng sẽ về trống.' : 'Chỉ admin / HLV mới chỉnh sửa được.'}
-            {' '}Ký hiệu: {dueSymbols.map((s) => `${s.code} = ${s.label}`).join(', ')}.
-            {' '}Đơn giá: {duesPriceTypes.map((p) => `${p.label} ${fmtYen(p.amount)}`).join(' · ')}.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <p className="text-xs text-ink/50">
+              {canEdit ? 'Bấm vào ô để chuyển lần lượt qua các ký hiệu bên dưới, bấm hết vòng sẽ về trống.' : 'Chỉ admin / HLV mới chỉnh sửa được.'}
+              {' '}Ký hiệu: {dueSymbols.map((s) => `${s.code} = ${s.label}`).join(', ')}.
+              {' '}Đơn giá: {duesPriceTypes.map((p) => `${p.label} ${fmtYen(p.amount)}`).join(' · ')}.
+            </p>
+            <select className="rounded-lg border border-black/15 px-2 py-1.5 text-sm no-print" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} title="Lọc thành viên theo trạng thái để in">
+              <option value="all">Tất cả trạng thái</option>
+              <option value="Đang tập">Đang tập</option>
+              <option value="Tạm nghỉ">Tạm nghỉ</option>
+              <option value="Về VN">Về VN</option>
+              <option value="Đã nghỉ">Đã nghỉ</option>
+            </select>
+            {statusFilter !== 'all' && <span className="hidden print:inline text-xs text-ink/60">Trạng thái: {statusFilter}.</span>}
+          </div>
           <table>
             <thead><tr><th>Thành viên</th>{months.map((mo) => <th key={mo} className="text-center">T{mo}</th>)}</tr></thead>
             <tbody>

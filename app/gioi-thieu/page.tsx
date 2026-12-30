@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { isStaff, getSessionProfile } from '@/lib/auth';
 import Link from 'next/link';
+import RegistrationForm from './RegistrationForm';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,7 +31,7 @@ function SocialIcons({ c }: { c: Coach }) {
     </div>
   );
 }
-type Registration = { steps?: string[] };
+type Registration = { steps?: string[]; contact_link?: string; map_address?: string };
 
 export default async function AboutPage() {
   const supabase = createClient();
@@ -94,13 +95,33 @@ export default async function AboutPage() {
         </div>
       </section>
 
-      <section id="dang-ky" className="card">
-        <h2 className="text-lg font-extrabold mb-3">Cách đăng ký tham gia tập luyện</h2>
-        {reg.steps?.length ? (
-          <ol className="list-decimal pl-5 flex flex-col gap-1.5 text-ink/80">
-            {reg.steps.map((s, i) => <li key={i}>{s}</li>)}
-          </ol>
-        ) : <p className="text-ink/50">(chưa có hướng dẫn đăng ký)</p>}
+      <section id="dang-ky" className="card flex flex-col gap-4">
+        <div>
+          <h2 className="text-lg font-extrabold mb-3">Cách đăng ký tham gia tập luyện</h2>
+          {reg.steps?.length ? (
+            <ol className="list-decimal pl-5 flex flex-col gap-2.5 text-ink/80">
+              {reg.steps.map((s, i) => (
+                <li key={i}>
+                  <span>{s}</span>
+                  {i === 0 && reg.contact_link && (
+                    <a href={reg.contact_link} target="_blank" rel="noopener noreferrer"
+                       className="btn btn-sm btn-primary ml-2 align-middle">Liên hệ ngay</a>
+                  )}
+                  {i === 1 && reg.map_address && (
+                    <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(reg.map_address)}`}
+                       target="_blank" rel="noopener noreferrer"
+                       className="btn btn-sm btn-primary ml-2 align-middle">📍 Xem bản đồ chỉ đường</a>
+                  )}
+                  {i === 2 && (
+                    <a href="#form-dang-ky" className="btn btn-sm btn-primary ml-2 align-middle">Điền thông tin đăng ký</a>
+                  )}
+                </li>
+              ))}
+            </ol>
+          ) : <p className="text-ink/50">(chưa có hướng dẫn đăng ký)</p>}
+        </div>
+
+        <RegistrationForm />
       </section>
     </div>
   );

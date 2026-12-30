@@ -17,7 +17,7 @@ type Coach = {
   name: string; belt: string; bio: string; photo_url: string | null;
   facebook?: string; tiktok?: string; phone?: string; email?: string;
 };
-type Registration = { steps: string[] };
+type Registration = { steps: string[]; contact_link?: string; map_address?: string };
 
 function PhotoField({
   label, url, onUpload,
@@ -54,6 +54,8 @@ export default function NoiDungClient({
     coaches.length ? coaches : [{ name: '', belt: '', bio: '', photo_url: null }]
   );
   const [steps, setSteps] = useState<string>(registration.steps.join('\n'));
+  const [contactLink, setContactLink] = useState(registration.contact_link || '');
+  const [mapAddress, setMapAddress] = useState(registration.map_address || '');
 
   function act(label: string, fn: () => Promise<any>) {
     start(async () => {
@@ -176,7 +178,22 @@ export default function NoiDungClient({
       <section className="card flex flex-col gap-2">
         <h2 className="font-bold">Cách đăng ký tham gia (mỗi dòng 1 bước)</h2>
         <textarea rows={5} value={steps} onChange={(e) => setSteps(e.target.value)} className="rounded-lg border border-black/15 px-3 py-2" />
-        <button className="btn btn-primary w-fit" disabled={pending} onClick={() => act('Các bước đăng ký', () => saveContent('registration', { steps: steps.split('\n').map((s) => s.trim()).filter(Boolean) }))}>Lưu</button>
+        <label className="field text-xs">
+          Link nút &quot;Liên hệ ngay&quot; (bước 1 — ví dụ link Facebook)
+          <input value={contactLink} onChange={(e) => setContactLink(e.target.value)} placeholder="https://www.facebook.com/..." />
+        </label>
+        <label className="field text-xs">
+          Địa chỉ cho nút &quot;Xem bản đồ chỉ đường&quot; (bước 2)
+          <input value={mapAddress} onChange={(e) => setMapAddress(e.target.value)} placeholder="Địa chỉ phòng tập" />
+        </label>
+        <p className="text-xs text-ink/50 -mt-1">
+          Bước 3 sẽ tự động có nút đưa thẳng đến hộp đăng ký (Họ tên, SĐT, email) ở cuối trang Giới thiệu.
+        </p>
+        <button className="btn btn-primary w-fit" disabled={pending} onClick={() => act('Các bước đăng ký', () => saveContent('registration', {
+          steps: steps.split('\n').map((s) => s.trim()).filter(Boolean),
+          contact_link: contactLink.trim(),
+          map_address: mapAddress.trim(),
+        }))}>Lưu</button>
       </section>
     </div>
   );

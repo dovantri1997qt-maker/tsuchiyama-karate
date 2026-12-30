@@ -73,6 +73,15 @@ export type Post = {
   created_at: string;
 };
 
+export type RegistrationLead = {
+  id: string;
+  full_name: string;
+  dob: string | null;
+  phone: string | null;
+  email: string | null;
+  created_at: string;
+};
+
 export const BELTS = [
   'Trắng', 'Cam', 'Vàng', 'Xanh lục', 'Xanh dương', 'Đai tím',
   'Đai đỏ', 'Đai nâu', 'Huyền đai', 'Huyền đai nhị đẳng', 'Huyền đai tam đẳng',

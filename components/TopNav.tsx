@@ -26,6 +26,7 @@ export default async function TopNav() {
               <Link href="/lich-tap" className="px-3 py-2 rounded-full hover:bg-white/10">Lịch tập</Link>
               <Link href="/quy" className="px-3 py-2 rounded-full hover:bg-white/10">Quỹ</Link>
               {staff && <Link href="/quan-tri/tai-khoan" className="px-3 py-2 rounded-full hover:bg-white/10">Quản trị</Link>}
+              {staff && <Link href="/quan-tri/dang-ky" className="px-3 py-2 rounded-full hover:bg-white/10">Đăng ký mới</Link>}
             </>
           )}
         </nav>

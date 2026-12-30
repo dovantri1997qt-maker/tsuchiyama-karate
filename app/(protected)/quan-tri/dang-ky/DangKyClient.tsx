@@ -42,6 +42,7 @@ export default function DangKyClient({ leads }: { leads: RegistrationLead[] }) {
                 <th className="py-2 pr-3">Ngày sinh</th>
                 <th className="py-2 pr-3">Điện thoại</th>
                 <th className="py-2 pr-3">Email</th>
+                <th className="py-2 pr-3">Facebook</th>
                 <th className="py-2 pr-3"></th>
               </tr>
             </thead>
@@ -53,6 +54,9 @@ export default function DangKyClient({ leads }: { leads: RegistrationLead[] }) {
                   <td className="py-2 pr-3">{fmtDate(l.dob)}</td>
                   <td className="py-2 pr-3">{l.phone ? <a className="text-navy underline" href={`tel:${l.phone}`}>{l.phone}</a> : '—'}</td>
                   <td className="py-2 pr-3">{l.email ? <a className="text-navy underline" href={`mailto:${l.email}`}>{l.email}</a> : '—'}</td>
+                  <td className="py-2 pr-3">
+                    {l.facebook ? <a className="text-navy underline" href={l.facebook} target="_blank" rel="noopener noreferrer">Xem trang</a> : '—'}
+                  </td>
                   <td className="py-2 pr-3">
                     <button className="btn btn-sm btn-danger" disabled={pending} onClick={() => remove(l.id)}>Xoá</button>
                   </td>

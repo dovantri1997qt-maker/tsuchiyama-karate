@@ -13,7 +13,7 @@ export default function RegistrationForm() {
       <h3 className="font-bold mb-3">Điền thông tin đăng ký</h3>
       {done ? (
         <p className="text-sm text-info font-semibold">
-          Cảm ơn bạn đã đăng ký! CLB sẽ liên hệ lại với bạn sớm nhất qua số điện thoại/email bạn đã cung cấp.
+          Cảm ơn bạn đã đăng ký! CLB sẽ liên hệ lại với bạn sớm nhất qua thông tin bạn đã cung cấp.
         </p>
       ) : (
         <form
@@ -40,12 +40,16 @@ export default function RegistrationForm() {
             <input name="dob" type="date" />
           </label>
           <label className="field text-sm">
-            Số điện thoại liên hệ*
-            <input name="phone" required placeholder="08x-xxxx-xxxx" />
+            Số điện thoại liên hệ
+            <input name="phone" placeholder="08x-xxxx-xxxx" />
           </label>
-          <label className="field text-sm sm:col-span-2">
+          <label className="field text-sm">
             Email
             <input name="email" type="email" placeholder="ban@email.com" />
+          </label>
+          <label className="field text-sm sm:col-span-2">
+            Link Facebook
+            <input name="facebook" type="url" placeholder="https://facebook.com/ten-cua-ban" />
           </label>
           {error && <p className="text-sm text-danger sm:col-span-2">{error}</p>}
           <button className="btn btn-primary w-fit sm:col-span-2" disabled={pending} type="submit">

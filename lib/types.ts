@@ -97,6 +97,7 @@ export type RegistrationLead = {
   dob: string | null;
   phone: string | null;
   email: string | null;
+  facebook: string | null;
   created_at: string;
 };
 

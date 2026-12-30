@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from 'react';
 import type { DocItem } from '@/lib/types';
-import { fmtDateVN, youtubeId } from '@/lib/format';
+import { fmtDateVN, normalizeSearch, youtubeId } from '@/lib/format';
 import { addPdfDocument, addVideoDocument, deleteDocument } from './actions';
 
 function Pager({ page, totalPages, setPage }: { page: number; totalPages: number; setPage: (p: number) => void }) {
@@ -17,8 +17,12 @@ function Pager({ page, totalPages, setPage }: { page: number; totalPages: number
 }
 
 export default function TaiLieuClient({ docs, canEdit }: { docs: DocItem[]; canEdit: boolean }) {
-  const pdfs = docs.filter((d) => d.kind === 'pdf');
-  const videos = docs.filter((d) => d.kind === 'video');
+  // Tìm theo tên bài hoặc nội dung ghi chú (không phân biệt có dấu/không dấu).
+  const [q, setQ] = useState('');
+  const needle = normalizeSearch(q).trim();
+  const matches = (d: DocItem) => !needle || normalizeSearch(`${d.title} ${d.note || ''}`).includes(needle);
+  const pdfs = docs.filter((d) => d.kind === 'pdf' && matches(d));
+  const videos = docs.filter((d) => d.kind === 'video' && matches(d));
   const [pending, start] = useTransition();
   const [pdfError, setPdfError] = useState('');
   const [videoError, setVideoError] = useState('');
@@ -50,6 +54,13 @@ export default function TaiLieuClient({ docs, canEdit }: { docs: DocItem[]; canE
         <h1 className="text-xl sm:text-2xl font-extrabold">Tài liệu &amp; Bài quyền</h1>
         <p className="text-ink/60 text-sm mt-1">Tài liệu PDF của CLB và video hướng dẫn các bài quyền (kata).</p>
       </div>
+
+      <input
+        value={q}
+        onChange={(e) => { setQ(e.target.value); setPdfPage(0); setVideoPage(0); }}
+        placeholder="🔎 Tìm theo tên bài hoặc nội dung…"
+        className="w-full rounded-xl border border-black/15 px-3 py-2 text-sm"
+      />
 
       {/* --- Tài liệu PDF --- */}
       <section className="flex flex-col gap-3">
@@ -113,7 +124,7 @@ export default function TaiLieuClient({ docs, canEdit }: { docs: DocItem[]; canE
                 )}
               </div>
             );
-          }) : <p className="text-ink/50">(chưa có tài liệu nào)</p>}
+          }) : <p className="text-ink/50">{needle ? '(không tìm thấy tài liệu phù hợp)' : '(chưa có tài liệu nào)'}</p>}
         </div>
         <Pager page={pdfPageSafe} totalPages={pdfTotalPages} setPage={setPdfPage} />
       </section>
@@ -190,7 +201,7 @@ export default function TaiLieuClient({ docs, canEdit }: { docs: DocItem[]; canE
                 )}
               </div>
             );
-          }) : <p className="text-ink/50">(chưa có bài quyền nào)</p>}
+          }) : <p className="text-ink/50">{needle ? '(không tìm thấy bài quyền phù hợp)' : '(chưa có bài quyền nào)'}</p>}
         </div>
         <Pager page={videoPageSafe} totalPages={videoTotalPages} setPage={setVideoPage} />
       </section>

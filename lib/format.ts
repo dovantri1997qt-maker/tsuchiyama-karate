@@ -1,3 +1,11 @@
+// Bỏ dấu tiếng Việt + viết thường, dùng để tìm kiếm không phân biệt có dấu/không dấu.
+export function normalizeSearch(s: string | null | undefined): string {
+  return (s || '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd').replace(/Đ/g, 'D')
+    .toLowerCase();
+}
+
 export function youtubeId(url: string): string | null {
   const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{6,})/);
   return m ? m[1] : null;

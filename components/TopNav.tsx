@@ -1,0 +1,48 @@
+import Link from 'next/link';
+import { getSessionProfile, isStaff } from '@/lib/auth';
+
+export default async function TopNav() {
+  const session = await getSessionProfile();
+  const staff = isStaff(session?.profile.role);
+
+  return (
+    <header className="bg-navy text-white">
+      <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-4 flex-wrap">
+        <Link href="/" className="flex items-center gap-2.5 mr-auto">
+          <span className="w-9 h-9 rounded-lg bg-gold text-[#1a1200] flex items-center justify-center font-extrabold text-sm flex-none">空手</span>
+          <span className="leading-tight">
+            <span className="block font-extrabold text-[15px]">Tsuchiyama Karate</span>
+            <span className="block text-[11px] opacity-75">Võ đường &amp; câu lạc bộ</span>
+          </span>
+        </Link>
+        <nav className="flex items-center gap-1 flex-wrap text-sm font-semibold">
+          <Link href="/" className="px-3 py-2 rounded-full hover:bg-white/10">Trang chủ</Link>
+          <Link href="/gioi-thieu" className="px-3 py-2 rounded-full hover:bg-white/10">Giới thiệu</Link>
+          <Link href="/ho-so" className="px-3 py-2 rounded-full hover:bg-white/10">Hồ sơ</Link>
+          {session && (
+            <>
+              <Link href="/thanh-vien" className="px-3 py-2 rounded-full hover:bg-white/10">Thành viên</Link>
+              <Link href="/sinh-nhat" className="px-3 py-2 rounded-full hover:bg-white/10">Sinh nhật</Link>
+              <Link href="/lich-tap" className="px-3 py-2 rounded-full hover:bg-white/10">Lịch tập</Link>
+              <Link href="/quy" className="px-3 py-2 rounded-full hover:bg-white/10">Quỹ</Link>
+              {staff && <Link href="/quan-tri/tai-khoan" className="px-3 py-2 rounded-full hover:bg-white/10">Quản trị</Link>}
+            </>
+          )}
+        </nav>
+        <div className="text-sm">
+          {session ? (
+            <form action="/dang-xuat" method="post">
+              <button className="px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 font-semibold" type="submit">
+                {session.profile.display_name || session.profile.email} · Đăng xuất
+              </button>
+            </form>
+          ) : (
+            <Link href="/dang-nhap" className="px-4 py-2 rounded-full bg-gold text-[#1a1200] font-bold hover:brightness-95">
+              Đăng nhập
+            </Link>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

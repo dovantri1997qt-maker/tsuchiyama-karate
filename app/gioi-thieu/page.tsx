@@ -1,0 +1,83 @@
+import { createClient } from '@/lib/supabase/server';
+import { isStaff, getSessionProfile } from '@/lib/auth';
+import Link from 'next/link';
+
+export const dynamic = 'force-dynamic';
+
+type DojoIntro = { title?: string; body?: string };
+type Club = { name?: string; address?: string; schedule?: string; note?: string };
+type Coach = { name?: string; belt?: string; bio?: string; photo_url?: string | null };
+type Registration = { steps?: string[] };
+
+export default async function AboutPage() {
+  const supabase = createClient();
+  const { data: rows } = await supabase.from('site_content').select('key,value');
+  const map = Object.fromEntries((rows || []).map((r) => [r.key, r.value]));
+  const dojo: DojoIntro = map.dojo_intro || {};
+  const clubs: Club[] = map.clubs || [];
+  const coaches: Coach[] = map.coaches || [];
+  const reg: Registration = map.registration || {};
+
+  const session = await getSessionProfile();
+  const staff = isStaff(session?.profile.role);
+
+  return (
+    <div className="flex flex-col gap-8">
+      {staff && (
+        <div className="card bg-infoBg text-info text-sm font-semibold flex items-center justify-between">
+          Bạn đang xem với quyền chỉnh sửa.
+          <Link href="/quan-tri/noi-dung" className="btn btn-sm btn-primary">Sửa nội dung trang này</Link>
+        </div>
+      )}
+
+      <section className="card">
+        <h1 className="text-xl font-extrabold mb-2">{dojo.title || 'Giới thiệu võ đường'}</h1>
+        <p className="text-ink/80 whitespace-pre-wrap">{dojo.body || '(chưa có nội dung)'}</p>
+      </section>
+
+      <section>
+        <h2 className="text-lg font-extrabold mb-3">Các câu lạc bộ trực thuộc</h2>
+        <div className="grid sm:grid-cols-2 gap-4">
+          {clubs.length ? clubs.map((c, i) => (
+            <div key={i} className="card">
+              <h3 className="font-bold">{c.name}</h3>
+              {c.address && <p className="text-sm text-ink/70 mt-1">📍 {c.address}</p>}
+              {c.schedule && <p className="text-sm text-ink/70">🕒 {c.schedule}</p>}
+              {c.note && <p className="text-sm text-ink/60 mt-1">{c.note}</p>}
+            </div>
+          )) : <p className="text-ink/50">(chưa có thông tin CLB)</p>}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="text-lg font-extrabold mb-3">Đội ngũ huấn luyện viên</h2>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {coaches.length ? coaches.map((c, i) => (
+            <div key={i} className="card flex gap-3">
+              <div className="w-16 h-16 rounded-xl bg-black/5 flex-none flex items-center justify-center overflow-hidden">
+                {c.photo_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={c.photo_url} alt={c.name} className="w-full h-full object-cover" />
+                ) : '🥋'}
+              </div>
+              <div>
+                <h3 className="font-bold">{c.name}</h3>
+                {c.belt && <p className="text-xs text-gold font-bold">{c.belt}</p>}
+                {c.bio && <p className="text-sm text-ink/70 mt-1">{c.bio}</p>}
+              </div>
+            </div>
+          )) : <p className="text-ink/50">(chưa có thông tin HLV)</p>}
+        </div>
+      </section>
+
+      <section id="dang-ky" className="card">
+        <h2 className="text-lg font-extrabold mb-3">Cách đăng ký tham gia tập luyện</h2>
+        {reg.steps?.length ? (
+          <ol className="list-decimal pl-5 flex flex-col gap-1.5 text-ink/80">
+            {reg.steps.map((s, i) => <li key={i}>{s}</li>)}
+          </ol>
+        ) : <p className="text-ink/50">(chưa có hướng dẫn đăng ký)</p>}
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,52 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import type { MemberPublic } from '@/lib/types';
+import { ageFrom, fmtDateVN } from '@/lib/format';
+
+export default function PublicHoSoClient({ members }: { members: MemberPublic[] }) {
+  const active = useMemo(
+    () => members.filter((m) => m.status !== 'Đã nghỉ').sort((a, b) => a.name.localeCompare(b.name, 'vi')),
+    [members]
+  );
+  const [memberId, setMemberId] = useState(active[0]?.id || '');
+  const m = active.find((x) => x.id === memberId);
+
+  if (!active.length) return <div className="card text-center text-ink/50">Chưa có thành viên đang hoạt động.</div>;
+  if (!m) return null;
+
+  const rows: [string, React.ReactNode][] = [
+    ['Mã số', `#${m.code}`],
+    ['Tuổi', ageFrom(m.dob) ?? '—'],
+    ['Giới tính', m.gender || '—'],
+    ['Cấp đai', m.belt || '—'],
+    ['Ngày tham gia', fmtDateVN(m.join_date)],
+    ['Trạng thái', m.status],
+  ];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-xs text-ink/50 -mt-1">
+        Đây là thông tin cơ bản, công khai. Đăng nhập bằng tài khoản thành viên để xem đầy đủ hồ sơ và tình trạng đóng quỹ.
+      </p>
+      <div className="card">
+        <select className="w-full rounded-lg border border-black/15 px-3 py-2" value={memberId} onChange={(e) => setMemberId(e.target.value)}>
+          {active.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        </select>
+      </div>
+      <div className="card">
+        <div className="flex gap-4 flex-wrap items-start">
+          <div className="w-32 h-32 rounded-xl bg-black/5 flex-none flex items-center justify-center overflow-hidden text-3xl">
+            {m.photo_url ? <img src={m.photo_url} alt="" className="w-full h-full object-cover" /> : '👤'}
+          </div>
+          <div className="flex-1 min-w-[240px]">
+            <h1 className="text-xl font-extrabold">{m.name}</h1>
+            <table className="mt-2"><tbody>
+              {rows.map(([k, v]) => <tr key={k}><th className="w-1/3">{k}</th><td>{v}</td></tr>)}
+            </tbody></table>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

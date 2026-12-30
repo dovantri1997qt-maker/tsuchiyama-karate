@@ -1,0 +1,87 @@
+export type UserRole = 'admin' | 'coach' | 'member';
+
+export type Profile = {
+  id: string;
+  email: string | null;
+  display_name: string | null;
+  role: UserRole;
+  member_id: string | null;
+  created_at: string;
+};
+
+export type Member = {
+  id: string;
+  code: string;
+  name: string;
+  dob: string | null;
+  gender: string | null;
+  parent: string | null;
+  phone: string | null;
+  belt: string | null;
+  join_date: string | null;
+  status: string;
+  note: string | null;
+  photo_url: string | null;
+  created_at: string;
+};
+
+/** Dữ liệu công khai của 1 thành viên (view members_public) — dùng cho khách chưa đăng nhập. */
+export type MemberPublic = {
+  id: string;
+  code: string;
+  name: string;
+  dob: string | null;
+  gender: string | null;
+  belt: string | null;
+  join_date: string | null;
+  status: string;
+  photo_url: string | null;
+};
+
+export type Due = {
+  id: string;
+  year: number;
+  member_id: string;
+  month: number;
+  status: 'O' | 'X';
+};
+
+export type MoneyEntry = {
+  id: string;
+  year: number;
+  content: string;
+  person: string | null;
+  happened_on: string | null;
+  amount: number;
+  note: string | null;
+  created_at: string;
+};
+
+export type Practice = {
+  id: string;
+  happened_on: string;
+  time_range: string | null;
+  room: string | null;
+  note: string | null;
+};
+
+export type Post = {
+  id: string;
+  title: string | null;
+  body: string | null;
+  image_url: string | null;
+  created_at: string;
+};
+
+export const BELTS = [
+  'Trắng', 'Cam', 'Vàng', 'Xanh lục', 'Xanh dương', 'Đai tím',
+  'Đai đỏ', 'Đai nâu', 'Huyền đai', 'Huyền đai nhị đẳng', 'Huyền đai tam đẳng',
+] as const;
+
+export const BELT_COLOR: Record<string, string> = {
+  'Trắng': '#f3f1e9', 'Cam': '#e08a2e', 'Vàng': '#e8c547', 'Xanh lục': '#3f8f4f',
+  'Xanh dương': '#2f6fa8', 'Đai tím': '#7b4f9e', 'Đai đỏ': '#a73f39', 'Đai nâu': '#6b4a33',
+  'Huyền đai': '#1c2030', 'Huyền đai nhị đẳng': '#1c2030', 'Huyền đai tam đẳng': '#1c2030',
+};
+
+export const STATUSES = ['Đang tập', 'Tạm nghỉ', 'Về VN', 'Đã nghỉ'] as const;

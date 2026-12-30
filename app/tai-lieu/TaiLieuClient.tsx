@@ -5,6 +5,17 @@ import type { DocItem } from '@/lib/types';
 import { fmtDateVN, youtubeId } from '@/lib/format';
 import { addPdfDocument, addVideoDocument, deleteDocument } from './actions';
 
+function Pager({ page, totalPages, setPage }: { page: number; totalPages: number; setPage: (p: number) => void }) {
+  if (totalPages <= 1) return null;
+  return (
+    <div className="flex items-center justify-center gap-3 mt-1">
+      <button type="button" className="btn btn-sm" disabled={page <= 0} onClick={() => setPage(Math.max(0, page - 1))}>‹ Trước</button>
+      <span className="text-xs text-ink/60">Trang {page + 1}/{totalPages}</span>
+      <button type="button" className="btn btn-sm" disabled={page >= totalPages - 1} onClick={() => setPage(Math.min(totalPages - 1, page + 1))}>Sau ›</button>
+    </div>
+  );
+}
+
 export default function TaiLieuClient({ docs, canEdit }: { docs: DocItem[]; canEdit: boolean }) {
   const pdfs = docs.filter((d) => d.kind === 'pdf');
   const videos = docs.filter((d) => d.kind === 'video');
@@ -20,6 +31,18 @@ export default function TaiLieuClient({ docs, canEdit }: { docs: DocItem[]; canE
     next.has(id) ? next.delete(id) : next.add(id);
     return next;
   });
+
+  // Nếu có quá nhiều bài đăng, chỉ hiện từng trang ~5 bài, bấm để chuyển trang.
+  const PAGE_SIZE = 5;
+  const [pdfPage, setPdfPage] = useState(0);
+  const [videoPage, setVideoPage] = useState(0);
+  const pdfTotalPages = Math.max(1, Math.ceil(pdfs.length / PAGE_SIZE));
+  const videoTotalPages = Math.max(1, Math.ceil(videos.length / PAGE_SIZE));
+  const pdfPageSafe = Math.min(pdfPage, pdfTotalPages - 1);
+  const videoPageSafe = Math.min(videoPage, videoTotalPages - 1);
+  const pdfPageItems = pdfs.slice(pdfPageSafe * PAGE_SIZE, pdfPageSafe * PAGE_SIZE + PAGE_SIZE);
+  const videoPageItems = videos.slice(videoPageSafe * PAGE_SIZE, videoPageSafe * PAGE_SIZE + PAGE_SIZE);
+
 
   return (
     <div className="flex flex-col gap-8">
@@ -55,7 +78,7 @@ export default function TaiLieuClient({ docs, canEdit }: { docs: DocItem[]; canE
         )}
 
         <div className="flex flex-col gap-2">
-          {pdfs.length ? pdfs.map((d) => {
+          {pdfs.length ? pdfPageItems.map((d) => {
             const open = openIds.has(d.id);
             return (
               <div key={d.id} className="card !p-0 overflow-hidden">
@@ -92,6 +115,7 @@ export default function TaiLieuClient({ docs, canEdit }: { docs: DocItem[]; canE
             );
           }) : <p className="text-ink/50">(chưa có tài liệu nào)</p>}
         </div>
+        <Pager page={pdfPageSafe} totalPages={pdfTotalPages} setPage={setPdfPage} />
       </section>
 
       {/* --- Bài quyền (video) --- */}
@@ -121,7 +145,7 @@ export default function TaiLieuClient({ docs, canEdit }: { docs: DocItem[]; canE
         )}
 
         <div className="flex flex-col gap-2">
-          {videos.length ? videos.map((d) => {
+          {videos.length ? videoPageItems.map((d) => {
             const id = d.youtube_url ? youtubeId(d.youtube_url) : null;
             const open = openIds.has(d.id);
             return (
@@ -168,6 +192,7 @@ export default function TaiLieuClient({ docs, canEdit }: { docs: DocItem[]; canE
             );
           }) : <p className="text-ink/50">(chưa có bài quyền nào)</p>}
         </div>
+        <Pager page={videoPageSafe} totalPages={videoTotalPages} setPage={setVideoPage} />
       </section>
     </div>
   );

@@ -43,10 +43,11 @@ export default function HoSoClient({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="card">
-        <select className="w-full rounded-lg border border-black/15 px-3 py-2" value={memberId} onChange={(e) => setMemberId(e.target.value)}>
+      <div className="card flex gap-2 no-print">
+        <select className="flex-1 rounded-lg border border-black/15 px-3 py-2" value={memberId} onChange={(e) => setMemberId(e.target.value)}>
           {active.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </select>
+        <button className="btn flex-none" onClick={() => window.print()}>🖨️ In / Xuất PDF</button>
       </div>
       <div className="card">
         <div className="flex gap-4 flex-wrap items-start">
@@ -68,8 +69,8 @@ export default function HoSoClient({
           </div>
         )}
         <div className="flex items-center justify-between mt-4 mb-2">
-          <h2 className="font-bold text-sm">Quỹ năm theo tháng</h2>
-          <select className="rounded-lg border border-black/15 px-2 py-1 text-sm" value={year} onChange={(e) => setYear(Number(e.target.value))}>
+          <h2 className="font-bold text-sm">Quỹ năm theo tháng<span className="hidden print:inline font-normal text-ink/60"> — năm {year}</span></h2>
+          <select className="rounded-lg border border-black/15 px-2 py-1 text-sm no-print" value={year} onChange={(e) => setYear(Number(e.target.value))}>
             {years.map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
         </div>

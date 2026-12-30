@@ -21,7 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="font-sans bg-paper text-ink min-h-screen flex flex-col">
         <TopNav />
         <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6">{children}</main>
-        <footer className="text-center text-xs text-ink/40 py-6">Tsuchiyama Karate</footer>
+        <footer className="text-center text-xs text-ink/40 py-6 no-print">Tsuchiyama Karate</footer>
       </body>
     </html>
   );

@@ -34,9 +34,12 @@ export default function MembersClient({
             <h1 className="font-extrabold text-lg">Danh sách thành viên</h1>
             <p className="text-xs text-ink/50">Tổng: <b>{active.length}</b> · Nam: <b>{nam}</b> · Nữ: <b>{nu}</b></p>
           </div>
-          {canEdit && <button className="btn btn-primary" onClick={() => setEditing({})}>+ Thêm thành viên</button>}
+          <div className="flex gap-2 no-print">
+            <button className="btn" onClick={() => window.print()}>🖨️ In / Xuất PDF</button>
+            {canEdit && <button className="btn btn-primary" onClick={() => setEditing({})}>+ Thêm thành viên</button>}
+          </div>
         </div>
-        <div className="flex gap-2 flex-wrap">
+        <div className="flex gap-2 flex-wrap no-print">
           <input className="flex-1 min-w-[160px] rounded-lg border border-black/15 px-3 py-2 text-sm" placeholder="Tìm theo tên…" value={search} onChange={(e) => setSearch(e.target.value)} />
           <select className="rounded-lg border border-black/15 px-3 py-2 text-sm" value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option value="all">Tất cả trạng thái</option>
@@ -45,7 +48,7 @@ export default function MembersClient({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 print:hidden">
         {list.map((m) => (
           <button
             key={m.id}
@@ -61,6 +64,20 @@ export default function MembersClient({
           </button>
         ))}
         {!list.length && <p className="col-span-full text-center text-ink/50 py-8">Không có thành viên nào khớp.</p>}
+      </div>
+
+      {/* Bảng chỉ hiện khi in / xuất PDF — gọn gàng hơn lưới ảnh để in trên giấy. */}
+      <div className="hidden print:block card">
+        <table>
+          <thead><tr><th>Mã</th><th>Họ tên</th><th>Cấp đai</th><th>Giới tính</th><th>Trạng thái</th><th>Điện thoại</th></tr></thead>
+          <tbody>
+            {list.map((m) => (
+              <tr key={m.id}>
+                <td>#{m.code}</td><td>{m.name}</td><td>{m.belt || '—'}</td><td>{m.gender || '—'}</td><td>{m.status}</td><td>{m.phone || '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
 
       {editing !== undefined && <MemberModal member={editing} priceTypes={priceTypes} onClose={() => setEditing(undefined)} />}

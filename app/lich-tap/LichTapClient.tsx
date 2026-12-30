@@ -100,18 +100,22 @@ export default function LichTapClient({ practice, canEdit }: { practice: Practic
   return (
     <div className="flex flex-col gap-4">
       <div className="card flex flex-wrap items-center gap-2">
-        <h1 className="font-extrabold text-lg mr-auto">Lịch tập</h1>
-        <select className="rounded-lg border border-black/15 px-2 py-1.5 text-sm" value={year} onChange={(e) => setYear(Number(e.target.value))}>
+        <h1 className="font-extrabold text-lg mr-auto">
+          Lịch tập
+          <span className="hidden print:inline font-normal text-sm text-ink/60"> — năm {year}{month !== 'all' ? `, tháng ${month}` : ''}</span>
+        </h1>
+        <button className="btn no-print" onClick={() => window.print()}>🖨️ In / Xuất PDF</button>
+        <select className="rounded-lg border border-black/15 px-2 py-1.5 text-sm no-print" value={year} onChange={(e) => setYear(Number(e.target.value))}>
           {years.map((y) => <option key={y} value={y}>{y}</option>)}
         </select>
-        <select className="rounded-lg border border-black/15 px-2 py-1.5 text-sm" value={month} onChange={(e) => setMonth(e.target.value === 'all' ? 'all' : Number(e.target.value))}>
+        <select className="rounded-lg border border-black/15 px-2 py-1.5 text-sm no-print" value={month} onChange={(e) => setMonth(e.target.value === 'all' ? 'all' : Number(e.target.value))}>
           <option value="all">Cả năm</option>
           {Array.from({ length: 12 }, (_, i) => i + 1).map((mo) => <option key={mo} value={mo}>Tháng {mo}</option>)}
         </select>
       </div>
 
       {canEdit && (
-        <div className="card flex flex-col gap-3">
+        <div className="card flex flex-col gap-3 no-print">
           <h2 className="font-bold text-sm">+ Thêm buổi tập</h2>
           <form
             action={(fd) => start(async () => {
@@ -157,7 +161,7 @@ export default function LichTapClient({ practice, canEdit }: { practice: Practic
       )}
 
       {canEdit && selected.size > 0 && (
-        <div className="card bg-infoBg text-info text-sm font-semibold flex items-center justify-between flex-wrap gap-2">
+        <div className="card bg-infoBg text-info text-sm font-semibold flex items-center justify-between flex-wrap gap-2 no-print">
           Đã chọn {selected.size} buổi tập
           <button
             className="btn btn-sm btn-danger"
@@ -174,19 +178,19 @@ export default function LichTapClient({ practice, canEdit }: { practice: Practic
       <div className="card overflow-x-auto">
         <table>
           <thead><tr>
-            {canEdit && <th><input type="checkbox" checked={allSelected} onChange={toggleAll} /></th>}
-            <th>Ngày</th><th>Thứ</th><th>Giờ</th><th>Phòng</th><th>Ghi chú</th>{canEdit && <th></th>}
+            {canEdit && <th className="no-print"><input type="checkbox" checked={allSelected} onChange={toggleAll} /></th>}
+            <th>Ngày</th><th>Thứ</th><th>Giờ</th><th>Phòng</th><th>Ghi chú</th>{canEdit && <th className="no-print"></th>}
           </tr></thead>
           <tbody>
             {list.map((p) => (
               <tr key={p.id}>
-                {canEdit && <td><input type="checkbox" checked={selected.has(p.id)} onChange={() => toggleOne(p.id)} /></td>}
+                {canEdit && <td className="no-print"><input type="checkbox" checked={selected.has(p.id)} onChange={() => toggleOne(p.id)} /></td>}
                 <td>{p.happened_on.split('-').reverse().join('/')}</td>
                 <td>{weekdayOf(p.happened_on)}</td>
                 <td>{p.time_range || '—'}</td>
                 <td>{p.room || '—'}</td>
                 <td>{p.note || '—'}</td>
-                {canEdit && <td>
+                {canEdit && <td className="no-print">
                   <button className="btn btn-sm btn-danger" disabled={pending} onClick={() => start(async () => {
                     if (confirm('Xoá buổi tập này?')) { try { await deletePractice(p.id); } catch (e: any) { setError(e.message); } }
                   })}>Xoá</button>

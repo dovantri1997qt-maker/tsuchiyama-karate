@@ -26,13 +26,14 @@ export default function PublicHoSoClient({ members }: { members: MemberPublic[] 
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-xs text-ink/50 -mt-1">
+      <p className="text-xs text-ink/50 -mt-1 no-print">
         Đây là thông tin cơ bản, công khai. Đăng nhập bằng tài khoản thành viên để xem đầy đủ hồ sơ và tình trạng đóng quỹ.
       </p>
-      <div className="card">
-        <select className="w-full rounded-lg border border-black/15 px-3 py-2" value={memberId} onChange={(e) => setMemberId(e.target.value)}>
+      <div className="card flex gap-2 no-print">
+        <select className="flex-1 rounded-lg border border-black/15 px-3 py-2" value={memberId} onChange={(e) => setMemberId(e.target.value)}>
           {active.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </select>
+        <button className="btn flex-none" onClick={() => window.print()}>🖨️ In / Xuất PDF</button>
       </div>
       <div className="card">
         <div className="flex gap-4 flex-wrap items-start">

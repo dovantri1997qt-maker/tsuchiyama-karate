@@ -12,7 +12,7 @@ export default async function TopNav() {
   const staff = isStaff(session?.profile.role);
 
   return (
-    <header className="bg-navy text-white">
+    <header className="bg-navy text-white no-print">
       <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-4 flex-wrap">
         <Link href="/" className="flex items-center gap-2.5 mr-auto">
           {brand.logo_url ? (

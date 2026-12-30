@@ -27,3 +27,14 @@ html, body { background: #f4f1ea; }
 table { @apply w-full border-collapse text-sm; }
 th { @apply text-left text-xs uppercase tracking-wide text-ink/50 font-bold bg-black/[0.03] px-3 py-2; }
 td { @apply px-3 py-2 border-b border-black/5; }
+
+/* In ấn / xuất PDF: ẩn các phần điều khiển, giữ lại nội dung để in gọn gàng trên mọi thiết bị. */
+@media print {
+  @page { margin: 12mm; }
+  html, body { background: #fff !important; }
+  .no-print, .print\:hidden { display: none !important; }
+  .card { box-shadow: none !important; border: 1px solid #ccc !important; break-inside: avoid; }
+  a[href]::after { content: '' !important; }
+  table { font-size: 11px; }
+  th, td { border-color: #ccc !important; }
+}

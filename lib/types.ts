@@ -22,6 +22,7 @@ export type Member = {
   status: string;
   note: string | null;
   photo_url: string | null;
+  achievements: string | null;
   created_at: string;
 };
 
@@ -36,6 +37,7 @@ export type MemberPublic = {
   join_date: string | null;
   status: string;
   photo_url: string | null;
+  achievements: string | null;
 };
 
 export type Due = {
@@ -79,6 +81,25 @@ export type RegistrationLead = {
   dob: string | null;
   phone: string | null;
   email: string | null;
+  created_at: string;
+};
+
+export type Comment = {
+  id: string;
+  post_id: string;
+  name: string | null;
+  email: string;
+  content: string;
+  created_at: string;
+};
+
+export type DocItem = {
+  id: string;
+  kind: 'pdf' | 'video';
+  title: string;
+  file_url: string | null;
+  youtube_url: string | null;
+  note: string | null;
   created_at: string;
 };
 

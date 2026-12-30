@@ -43,6 +43,7 @@ export async function saveMember(formData: FormData) {
     join_date: String(formData.get('join_date') || '') || null,
     status: String(formData.get('status') || 'Đang tập'),
     note: String(formData.get('note') || '').trim(),
+    achievements: String(formData.get('achievements') || '').trim() || null,
     photo_url,
   };
   if (!data.name) throw new Error('Vui lòng nhập họ tên.');

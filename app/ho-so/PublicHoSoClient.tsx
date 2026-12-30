@@ -46,6 +46,12 @@ export default function PublicHoSoClient({ members }: { members: MemberPublic[] 
             </tbody></table>
           </div>
         </div>
+        {m.achievements && (
+          <div className="mt-4 pt-4 border-t">
+            <h2 className="font-bold text-sm mb-1.5">🏆 Thành tích đạt được</h2>
+            <p className="text-sm text-ink/80 whitespace-pre-wrap">{m.achievements}</p>
+          </div>
+        )}
       </div>
     </div>
   );

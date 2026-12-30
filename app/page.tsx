@@ -1,7 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import type { Post } from '@/lib/types';
 import { fmtDateVN } from '@/lib/format';
-import NewPostForm from './NewPostForm';
 import { isStaff, getSessionProfile } from '@/lib/auth';
 import Link from 'next/link';
 
@@ -75,7 +74,7 @@ function SocialIcons({ c }: { c: Coach }) {
 export default async function HomePage() {
   const supabase = createClient();
   const [{ data: posts }, { data: contentRows }] = await Promise.all([
-    supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(30),
+    supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(3),
     supabase.from('site_content').select('key,value'),
   ]);
   const map = Object.fromEntries((contentRows || []).map((r) => [r.key, r.value])) as Record<string, any>;
@@ -174,22 +173,24 @@ export default async function HomePage() {
         </Link>
       </section>
 
-      {/* Hoạt động gần đây (giữ nguyên tính năng cũ) */}
+      {/* Hoạt động gần đây */}
       <section className="flex flex-col gap-4">
-        <h2 className="text-xl sm:text-2xl font-extrabold">Hoạt động gần đây</h2>
-        {staff && <NewPostForm />}
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl sm:text-2xl font-extrabold">Hoạt động gần đây</h2>
+          <Link href="/hoat-dong" className="text-sm font-semibold text-navy hover:underline flex-none">Xem tất cả →</Link>
+        </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {(posts as Post[] | null)?.length ? (
             (posts as Post[]).map((p) => (
-              <article key={p.id} className="card flex flex-col gap-2">
+              <Link key={p.id} href="/hoat-dong" className="card flex flex-col gap-2 hover:-translate-y-0.5 transition">
                 {p.image_url && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={p.image_url} alt={p.title || ''} className="w-full aspect-[4/3] object-cover rounded-xl" />
                 )}
                 <h3 className="font-bold text-sm">{p.title}</h3>
-                {p.body && <p className="text-sm text-ink/70 whitespace-pre-wrap">{p.body}</p>}
+                {p.body && <p className="text-sm text-ink/70 whitespace-pre-wrap line-clamp-3">{p.body}</p>}
                 <div className="text-xs text-ink/40">{fmtDateVN(p.created_at.slice(0, 10))}</div>
-              </article>
+              </Link>
             ))
           ) : (
             <div className="card col-span-full text-center text-ink/50">Chưa có hoạt động nào được đăng.</div>

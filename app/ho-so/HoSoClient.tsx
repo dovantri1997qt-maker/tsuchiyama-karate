@@ -54,6 +54,12 @@ export default function HoSoClient({ members, dues, years }: { members: Member[]
             </tbody></table>
           </div>
         </div>
+        {m.achievements && (
+          <div className="mt-4 pt-4 border-t">
+            <h2 className="font-bold text-sm mb-1.5">🏆 Thành tích đạt được</h2>
+            <p className="text-sm text-ink/80 whitespace-pre-wrap">{m.achievements}</p>
+          </div>
+        )}
         <div className="flex items-center justify-between mt-4 mb-2">
           <h2 className="font-bold text-sm">Quỹ năm theo tháng</h2>
           <select className="rounded-lg border border-black/15 px-2 py-1 text-sm" value={year} onChange={(e) => setYear(Number(e.target.value))}>

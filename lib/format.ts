@@ -1,3 +1,8 @@
+export function youtubeId(url: string): string | null {
+  const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{6,})/);
+  return m ? m[1] : null;
+}
+
 export function fmtYen(n: number | null | undefined): string {
   return '¥' + Math.round(n || 0).toLocaleString('en-US');
 }

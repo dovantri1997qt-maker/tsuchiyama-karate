@@ -73,6 +73,9 @@ export default function MemberModal({
             </label>
           </div>
           <label className="field">Ghi chú<textarea name="note" rows={2} defaultValue={member?.note || ''} /></label>
+          <label className="field">Thành tích đạt được
+            <textarea name="achievements" rows={3} placeholder="VD: Giải Nhì Kata thiếu niên toàn Kobe 2025..." defaultValue={member?.achievements || ''} />
+          </label>
           {error && <p className="text-sm text-danger font-semibold">{error}</p>}
           <div className="flex justify-between items-center pt-2">
             {!isNew ? (

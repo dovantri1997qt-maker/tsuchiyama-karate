@@ -19,11 +19,13 @@ export default async function TopNav() {
           <Link href="/" className="px-3 py-2 rounded-full hover:bg-white/10">Trang chủ</Link>
           <Link href="/gioi-thieu" className="px-3 py-2 rounded-full hover:bg-white/10">Giới thiệu</Link>
           <Link href="/ho-so" className="px-3 py-2 rounded-full hover:bg-white/10">Hồ sơ</Link>
+          <Link href="/lich-tap" className="px-3 py-2 rounded-full hover:bg-white/10">Lịch tập</Link>
+          <Link href="/hoat-dong" className="px-3 py-2 rounded-full hover:bg-white/10">Hoạt động</Link>
+          <Link href="/tai-lieu" className="px-3 py-2 rounded-full hover:bg-white/10">Tài liệu &amp; Bài quyền</Link>
           {session && (
             <>
               <Link href="/thanh-vien" className="px-3 py-2 rounded-full hover:bg-white/10">Thành viên</Link>
               <Link href="/sinh-nhat" className="px-3 py-2 rounded-full hover:bg-white/10">Sinh nhật</Link>
-              <Link href="/lich-tap" className="px-3 py-2 rounded-full hover:bg-white/10">Lịch tập</Link>
               <Link href="/quy" className="px-3 py-2 rounded-full hover:bg-white/10">Quỹ</Link>
               {staff && <Link href="/quan-tri/tai-khoan" className="px-3 py-2 rounded-full hover:bg-white/10">Quản trị</Link>}
               {staff && <Link href="/quan-tri/dang-ky" className="px-3 py-2 rounded-full hover:bg-white/10">Đăng ký mới</Link>}

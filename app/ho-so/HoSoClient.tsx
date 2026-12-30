@@ -1,13 +1,20 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import type { Member, Due } from '@/lib/types';
+import type { Member, Due, DueSymbol } from '@/lib/types';
 import { ageFrom, fmtDateVN, nextBirthday } from '@/lib/format';
 
-export default function HoSoClient({ members, dues, years }: { members: Member[]; dues: Due[]; years: number[] }) {
+export default function HoSoClient({
+  members, dues, years, dueSymbols,
+}: { members: Member[]; dues: Due[]; years: number[]; dueSymbols: DueSymbol[] }) {
   const active = useMemo(() => members.filter((m) => m.status !== 'Đã nghỉ').sort((a, b) => a.name.localeCompare(b.name, 'vi')), [members]);
   const [memberId, setMemberId] = useState(active[0]?.id || '');
-  const [year, setYear] = useState(years[years.length - 1] || new Date().getFullYear());
+  // Mặc định hiển thị theo năm hiện tại (theo ngày hệ thống/trình duyệt), không phải năm xa nhất trong danh sách.
+  const [year, setYear] = useState(() => {
+    const thisYear = new Date().getFullYear();
+    return years.includes(thisYear) ? thisYear : (years[years.length - 1] || thisYear);
+  });
+  const symbolMap = useMemo(() => new Map(dueSymbols.map((s) => [s.code, s])), [dueSymbols]);
   const m = active.find((x) => x.id === memberId);
 
   if (!active.length) return <div className="card text-center text-ink/50">Chưa có thành viên đang hoạt động.</div>;
@@ -71,8 +78,10 @@ export default function HoSoClient({ members, dues, years }: { members: Member[]
             <tr>{months.map((mo) => <th key={mo} className="text-center">{mo}</th>)}</tr>
             <tr>{months.map((mo) => {
               const v = duesByMonth[mo] || '';
+              const def = v ? symbolMap.get(v) : null;
+              const cls = !v ? 'text-ink/20' : def?.counts ? 'bg-goodBg text-good' : 'bg-black/5 text-ink/40';
               return <td key={mo} className="text-center">
-                <span className={`inline-flex w-7 h-6 items-center justify-center rounded font-bold text-xs ${v === 'O' ? 'bg-goodBg text-good' : v === 'X' ? 'bg-black/5 text-ink/40' : 'text-ink/20'}`}>{v || '·'}</span>
+                <span title={def?.label || ''} className={`inline-flex w-7 h-6 items-center justify-center rounded font-bold text-xs ${cls}`}>{v || '·'}</span>
               </td>;
             })}</tr>
           </tbody></table>

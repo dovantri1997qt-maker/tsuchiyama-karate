@@ -1,10 +1,15 @@
 import { createClient } from '@/lib/supabase/server';
 import { getSessionProfile } from '@/lib/auth';
-import type { Member, Due, MemberPublic } from '@/lib/types';
+import type { Member, Due, MemberPublic, DueSymbol } from '@/lib/types';
 import HoSoClient from './HoSoClient';
 import PublicHoSoClient from './PublicHoSoClient';
 
 export const dynamic = 'force-dynamic';
+
+const DEFAULT_SYMBOLS: DueSymbol[] = [
+  { code: 'O', label: 'Đã đóng', counts: true },
+  { code: 'X', label: 'Chưa đóng', counts: false },
+];
 
 export default async function HoSoPage() {
   const session = await getSessionProfile();
@@ -16,11 +21,13 @@ export default async function HoSoPage() {
     return <PublicHoSoClient members={(data as MemberPublic[]) || []} />;
   }
 
-  const [{ data: members }, { data: dues }, { data: yearsRow }] = await Promise.all([
+  const [{ data: members }, { data: dues }, { data: yearsRow }, { data: symbolsRow }] = await Promise.all([
     supabase.from('members').select('*'),
     supabase.from('dues').select('*'),
     supabase.from('settings').select('value').eq('key', 'years').maybeSingle(),
+    supabase.from('settings').select('value').eq('key', 'due_symbols').maybeSingle(),
   ]);
   const years: number[] = (yearsRow?.value as number[])?.length ? (yearsRow!.value as number[]) : [new Date().getFullYear()];
-  return <HoSoClient members={(members as Member[]) || []} dues={(dues as Due[]) || []} years={years} />;
+  const dueSymbols: DueSymbol[] = (symbolsRow?.value as DueSymbol[])?.length ? (symbolsRow!.value as DueSymbol[]) : DEFAULT_SYMBOLS;
+  return <HoSoClient members={(members as Member[]) || []} dues={(dues as Due[]) || []} years={years} dueSymbols={dueSymbols} />;
 }

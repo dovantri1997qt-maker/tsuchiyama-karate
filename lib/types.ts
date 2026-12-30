@@ -20,6 +20,10 @@ export type Member = {
   belt: string | null;
   join_date: string | null;
   status: string;
+  /** Ngày nghỉ (nếu đã nghỉ) — dùng để biết thành viên còn thuộc quỹ lớp của năm nào. */
+  leave_date: string | null;
+  /** id của loại đơn giá quỹ lớp (trong settings.dues_price_types) áp dụng cho thành viên này. */
+  price_type_id: string | null;
   note: string | null;
   photo_url: string | null;
   achievements: string | null;
@@ -45,8 +49,17 @@ export type Due = {
   year: number;
   member_id: string;
   month: number;
-  status: 'O' | 'X';
+  /** Ký hiệu trạng thái (mã trong settings.due_symbols) — không còn chỉ giới hạn ở 'O'/'X'. */
+  status: string;
+  /** Số tiền đã khoá tại thời điểm đánh dấu — không đổi khi đơn giá sau này thay đổi. */
+  amount: number | null;
 };
+
+/** Một loại đơn giá quỹ lớp (có thể có nhiều mức khác nhau, ví dụ gia đình nhiều bé). */
+export type DuesPriceType = { id: string; label: string; amount: number };
+
+/** Một ký hiệu tự chọn cho bảng đóng quỹ hàng tháng. counts=true nghĩa là tính tiền vào quỹ. */
+export type DueSymbol = { code: string; label: string; counts: boolean };
 
 export type MoneyEntry = {
   id: string;

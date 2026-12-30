@@ -1,12 +1,12 @@
 'use client';
 
 import { useRef, useState, useTransition } from 'react';
-import { BELTS, STATUSES, type Member } from '@/lib/types';
+import { BELTS, STATUSES, type Member, type DuesPriceType } from '@/lib/types';
 import { saveMember, deleteMember } from './actions';
 
 export default function MemberModal({
-  member, onClose,
-}: { member: Member | Partial<Member> | null; onClose: () => void }) {
+  member, priceTypes, onClose,
+}: { member: Member | Partial<Member> | null; priceTypes: DuesPriceType[]; onClose: () => void }) {
   const isNew = !member?.id;
   const ref = useRef<HTMLFormElement>(null);
   const [pending, start] = useTransition();
@@ -69,6 +69,12 @@ export default function MemberModal({
             <label>Trạng thái
               <select name="status" defaultValue={member?.status || 'Đang tập'}>
                 {STATUSES.map((s) => <option key={s}>{s}</option>)}
+              </select>
+            </label>
+            <label>Ngày nghỉ (nếu đã nghỉ)<input type="date" name="leave_date" defaultValue={member?.leave_date || ''} /></label>
+            <label>Loại đơn giá quỹ lớp
+              <select name="price_type_id" defaultValue={member?.price_type_id || priceTypes[0]?.id || ''}>
+                {priceTypes.map((p) => <option key={p.id} value={p.id}>{p.label} ({p.amount.toLocaleString('vi-VN')}¥)</option>)}
               </select>
             </label>
           </div>

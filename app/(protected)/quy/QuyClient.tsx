@@ -1,15 +1,15 @@
 'use client';
 
 import { useMemo, useState, useTransition } from 'react';
-import type { Member, Due, MoneyEntry } from '@/lib/types';
+import type { Member, Due, MoneyEntry, DuesPriceType, DueSymbol } from '@/lib/types';
 import { fmtYen, fmtDateVN } from '@/lib/format';
-import { cycleDue, addMoney, deleteMoney } from './actions';
+import { cycleDue, addMoney, deleteMoney, saveDuesPriceTypes, saveDueSymbols } from './actions';
 
 export default function QuyClient({
-  members, dues, expenses, income, years, pricePerMonth, canEdit,
+  members, dues, expenses, income, years, duesPriceTypes, dueSymbols, canEdit,
 }: {
   members: Member[]; dues: Due[]; expenses: MoneyEntry[]; income: MoneyEntry[];
-  years: number[]; pricePerMonth: number; canEdit: boolean;
+  years: number[]; duesPriceTypes: DuesPriceType[]; dueSymbols: DueSymbol[]; canEdit: boolean;
 }) {
   // Mặc định hiển thị theo năm hiện tại (theo ngày hệ thống/trình duyệt), không phải năm xa nhất trong danh sách.
   const [year, setYear] = useState(() => {
@@ -20,17 +20,35 @@ export default function QuyClient({
   const [error, setError] = useState('');
   const [tab, setTab] = useState<'quy' | 'chi' | 'thu'>('quy');
   const [personFilter, setPersonFilter] = useState('all');
+  const [showSettings, setShowSettings] = useState(false);
 
-  const active = useMemo(() => members.filter((m) => m.status !== 'Đã nghỉ').sort((a, b) => a.name.localeCompare(b.name, 'vi')), [members]);
+  // Thành viên đã nghỉ vẫn hiển thị trong năm họ còn tham gia — chỉ ẩn kể từ năm sau khi đã nghỉ.
+  // Nếu chưa nhập ngày nghỉ cụ thể thì vẫn hiển thị (an toàn hơn là giấu mất dữ liệu cũ).
+  const visibleMembers = useMemo(() => {
+    return members
+      .filter((m) => {
+        const joinYear = m.join_date ? Number(m.join_date.slice(0, 4)) : null;
+        const leaveYear = m.leave_date ? Number(m.leave_date.slice(0, 4)) : null;
+        if (joinYear && joinYear > year) return false;
+        if (m.status === 'Đã nghỉ' && leaveYear && leaveYear < year) return false;
+        return true;
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  }, [members, year]);
+
   const months = Array.from({ length: 12 }, (_, i) => i + 1);
+  const duesYear = useMemo(() => dues.filter((d) => d.year === year), [dues, year]);
   const duesMap = useMemo(() => {
-    const m = new Map<string, 'O' | 'X'>();
-    dues.filter((d) => d.year === year).forEach((d) => m.set(`${d.member_id}-${d.month}`, d.status));
+    const m = new Map<string, string>();
+    duesYear.forEach((d) => m.set(`${d.member_id}-${d.month}`, d.status));
     return m;
-  }, [dues, year]);
+  }, [duesYear]);
+  const symbolMap = useMemo(() => new Map(dueSymbols.map((s) => [s.code, s])), [dueSymbols]);
+  const priceTypeMap = useMemo(() => new Map(duesPriceTypes.map((p) => [p.id, p])), [duesPriceTypes]);
 
-  const totalDuesOk = Array.from(duesMap.values()).filter((v) => v === 'O').length;
-  const thuQuy = totalDuesOk * pricePerMonth;
+  // Thu quỹ = tổng số tiền đã khoá lại tại thời điểm đánh dấu (không tính lại theo đơn giá hiện tại),
+  // nên nếu đơn giá được điều chỉnh sau này, số liệu các tháng đã đóng trước đó không bị thay đổi.
+  const thuQuy = duesYear.reduce((s, d) => s + Number(d.amount || 0), 0);
   const expY = expenses.filter((e) => e.year === year);
   const incY = income.filter((e) => e.year === year);
   const totalChi = expY.reduce((s, e) => s + Number(e.amount), 0);
@@ -52,7 +70,12 @@ export default function QuyClient({
         <select className="rounded-lg border border-black/15 px-2 py-1.5 text-sm" value={year} onChange={(e) => { setYear(Number(e.target.value)); setPersonFilter('all'); }}>
           {years.map((y) => <option key={y} value={y}>{y}</option>)}
         </select>
+        {canEdit && <button className="btn btn-sm" onClick={() => setShowSettings((v) => !v)}>⚙ Đơn giá &amp; ký hiệu</button>}
       </div>
+
+      {canEdit && showSettings && (
+        <SettingsPanel duesPriceTypes={duesPriceTypes} dueSymbols={dueSymbols} pending={pending} act={act} />
+      )}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="card text-center"><div className="text-xs text-ink/50">Thu quỹ hàng tháng</div><div className="font-extrabold text-lg text-good">{fmtYen(thuQuy)}</div></div>
@@ -73,28 +96,42 @@ export default function QuyClient({
 
       {tab === 'quy' && (
         <div className="card overflow-x-auto">
-          <p className="text-xs text-ink/50 mb-2">{canEdit ? 'Bấm vào ô để chuyển: trống → O (đã đóng) → X (chưa đóng) → trống.' : 'Chỉ admin / HLV mới chỉnh sửa được.'} Đơn giá: {fmtYen(pricePerMonth)}/tháng.</p>
+          <p className="text-xs text-ink/50 mb-2">
+            {canEdit ? 'Bấm vào ô để chuyển lần lượt qua các ký hiệu bên dưới, bấm hết vòng sẽ về trống.' : 'Chỉ admin / HLV mới chỉnh sửa được.'}
+            {' '}Ký hiệu: {dueSymbols.map((s) => `${s.code} = ${s.label}`).join(', ')}.
+            {' '}Đơn giá: {duesPriceTypes.map((p) => `${p.label} ${fmtYen(p.amount)}`).join(' · ')}.
+          </p>
           <table>
             <thead><tr><th>Thành viên</th>{months.map((mo) => <th key={mo} className="text-center">T{mo}</th>)}</tr></thead>
             <tbody>
-              {active.map((m) => (
-                <tr key={m.id}>
-                  <td className="font-semibold whitespace-nowrap">{m.name}</td>
-                  {months.map((mo) => {
-                    const v = duesMap.get(`${m.id}-${mo}`) || '';
-                    return (
-                      <td key={mo} className="text-center">
-                        <button
-                          disabled={!canEdit || pending}
-                          onClick={() => act(() => cycleDue(year, m.id, mo, v))}
-                          className={`w-7 h-6 rounded font-bold text-xs ${v === 'O' ? 'bg-goodBg text-good' : v === 'X' ? 'bg-dangerBg text-danger' : 'bg-black/5 text-ink/20'}`}
-                        >{v || '·'}</button>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-              {!active.length && <tr><td colSpan={13} className="text-center text-ink/50 py-6">Chưa có thành viên.</td></tr>}
+              {visibleMembers.map((m) => {
+                const pt = m.price_type_id ? priceTypeMap.get(m.price_type_id) : null;
+                return (
+                  <tr key={m.id} className={m.status === 'Đã nghỉ' ? 'opacity-60' : ''}>
+                    <td className="font-semibold whitespace-nowrap">
+                      {m.name}
+                      {m.status === 'Đã nghỉ' && <span className="text-ink/40 font-normal"> (đã nghỉ)</span>}
+                      {pt && <span className="block text-[11px] text-ink/40 font-normal">{pt.label} · {fmtYen(pt.amount)}</span>}
+                    </td>
+                    {months.map((mo) => {
+                      const v = duesMap.get(`${m.id}-${mo}`) || '';
+                      const def = v ? symbolMap.get(v) : null;
+                      const cls = !v ? 'bg-black/5 text-ink/20' : def?.counts ? 'bg-goodBg text-good' : 'bg-dangerBg text-danger';
+                      return (
+                        <td key={mo} className="text-center">
+                          <button
+                            disabled={!canEdit || pending}
+                            onClick={() => act(() => cycleDue(year, m.id, mo, v))}
+                            title={def?.label || ''}
+                            className={`w-7 h-6 rounded font-bold text-xs ${cls}`}
+                          >{v || '·'}</button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+              {!visibleMembers.length && <tr><td colSpan={13} className="text-center text-ink/50 py-6">Chưa có thành viên.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -109,6 +146,53 @@ export default function QuyClient({
           year={year} canEdit={canEdit} pending={pending} act={act}
         />
       )}
+    </div>
+  );
+}
+
+function SettingsPanel({
+  duesPriceTypes, dueSymbols, pending, act,
+}: { duesPriceTypes: DuesPriceType[]; dueSymbols: DueSymbol[]; pending: boolean; act: (fn: () => Promise<any>) => void }) {
+  const [prices, setPrices] = useState<DuesPriceType[]>(duesPriceTypes.length ? duesPriceTypes : [{ id: '', label: '', amount: 0 }]);
+  const [symbols, setSymbols] = useState<DueSymbol[]>(dueSymbols.length ? dueSymbols : [{ code: '', label: '', counts: true }]);
+
+  return (
+    <div className="card flex flex-col gap-5">
+      <div className="flex flex-col gap-2">
+        <h2 className="font-bold text-sm">Các loại đơn giá quỹ lớp</h2>
+        <p className="text-xs text-ink/50">Mỗi thành viên được gán 1 loại đơn giá (ở trang Thành viên). Đổi số tiền ở đây chỉ áp dụng cho các lần đánh dấu MỚI — không ảnh hưởng số liệu các tháng đã đóng trước đó.</p>
+        {prices.map((p, i) => (
+          <div key={i} className="grid sm:grid-cols-4 gap-2 items-end">
+            <label className="field text-xs">Mã<input value={p.id} onChange={(e) => setPrices(prices.map((x, j) => j === i ? { ...x, id: e.target.value } : x))} placeholder="vd: family2" /></label>
+            <label className="field text-xs sm:col-span-2">Tên hiển thị<input value={p.label} onChange={(e) => setPrices(prices.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} placeholder="vd: Gia đình (2 bé)" /></label>
+            <label className="field text-xs">Số tiền (¥/tháng)<input type="number" value={p.amount} onChange={(e) => setPrices(prices.map((x, j) => j === i ? { ...x, amount: Number(e.target.value) } : x))} /></label>
+            <button className="btn btn-sm btn-danger w-fit" onClick={() => setPrices(prices.filter((_, j) => j !== i))}>Xoá</button>
+          </div>
+        ))}
+        <div className="flex gap-2">
+          <button className="btn btn-sm" onClick={() => setPrices([...prices, { id: '', label: '', amount: 0 }])}>+ Thêm loại đơn giá</button>
+          <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => act(() => saveDuesPriceTypes(prices))}>Lưu đơn giá</button>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2 border-t pt-4">
+        <h2 className="font-bold text-sm">Ký hiệu đánh dấu đóng quỹ</h2>
+        <p className="text-xs text-ink/50">Ký hiệu được bấm vòng qua lần lượt theo thứ tự danh sách bên dưới. &quot;Tính tiền&quot;: khi đánh dấu, số tiền theo đơn giá của thành viên sẽ được cộng vào thu quỹ (vd: Đã đóng); bỏ tích nếu ký hiệu không tính tiền (vd: Chưa đóng, Miễn phí).</p>
+        {symbols.map((s, i) => (
+          <div key={i} className="grid sm:grid-cols-5 gap-2 items-end">
+            <label className="field text-xs">Ký hiệu<input value={s.code} maxLength={8} onChange={(e) => setSymbols(symbols.map((x, j) => j === i ? { ...x, code: e.target.value } : x))} placeholder="vd: M" /></label>
+            <label className="field text-xs sm:col-span-2">Ý nghĩa<input value={s.label} onChange={(e) => setSymbols(symbols.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} placeholder="vd: Miễn phí" /></label>
+            <label className="flex items-center gap-1.5 text-xs font-bold text-ink/60">
+              <input type="checkbox" checked={s.counts} onChange={(e) => setSymbols(symbols.map((x, j) => j === i ? { ...x, counts: e.target.checked } : x))} /> Tính tiền
+            </label>
+            <button className="btn btn-sm btn-danger w-fit" onClick={() => setSymbols(symbols.filter((_, j) => j !== i))}>Xoá</button>
+          </div>
+        ))}
+        <div className="flex gap-2">
+          <button className="btn btn-sm" onClick={() => setSymbols([...symbols, { code: '', label: '', counts: false }])}>+ Thêm ký hiệu</button>
+          <button className="btn btn-primary btn-sm" disabled={pending} onClick={() => act(() => saveDueSymbols(symbols))}>Lưu ký hiệu</button>
+        </div>
+      </div>
     </div>
   );
 }

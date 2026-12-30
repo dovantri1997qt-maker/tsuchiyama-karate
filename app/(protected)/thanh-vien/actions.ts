@@ -42,6 +42,8 @@ export async function saveMember(formData: FormData) {
     belt: String(formData.get('belt') || 'Trắng'),
     join_date: String(formData.get('join_date') || '') || null,
     status: String(formData.get('status') || 'Đang tập'),
+    leave_date: String(formData.get('leave_date') || '') || null,
+    price_type_id: String(formData.get('price_type_id') || '') || null,
     note: String(formData.get('note') || '').trim(),
     achievements: String(formData.get('achievements') || '').trim() || null,
     photo_url,

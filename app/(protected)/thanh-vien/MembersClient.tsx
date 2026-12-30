@@ -1,14 +1,16 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import type { Member } from '@/lib/types';
+import type { Member, DuesPriceType } from '@/lib/types';
 import MemberModal from './MemberModal';
 
 const STATUS_BADGE: Record<string, string> = {
   'Đang tập': 'badge-good', 'Tạm nghỉ': 'badge-warn', 'Về VN': 'badge-info', 'Đã nghỉ': 'badge-muted',
 };
 
-export default function MembersClient({ members, canEdit }: { members: Member[]; canEdit: boolean }) {
+export default function MembersClient({
+  members, priceTypes, canEdit,
+}: { members: Member[]; priceTypes: DuesPriceType[]; canEdit: boolean }) {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [editing, setEditing] = useState<Member | Partial<Member> | null | undefined>(undefined);
@@ -61,7 +63,7 @@ export default function MembersClient({ members, canEdit }: { members: Member[];
         {!list.length && <p className="col-span-full text-center text-ink/50 py-8">Không có thành viên nào khớp.</p>}
       </div>
 
-      {editing !== undefined && <MemberModal member={editing} onClose={() => setEditing(undefined)} />}
+      {editing !== undefined && <MemberModal member={editing} priceTypes={priceTypes} onClose={() => setEditing(undefined)} />}
     </div>
   );
 }

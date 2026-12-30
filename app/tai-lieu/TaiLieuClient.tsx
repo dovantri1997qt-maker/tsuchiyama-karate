@@ -13,6 +13,13 @@ export default function TaiLieuClient({ docs, canEdit }: { docs: DocItem[]; canE
   const [videoError, setVideoError] = useState('');
   const pdfRef = useRef<HTMLFormElement>(null);
   const videoRef = useRef<HTMLFormElement>(null);
+  // Danh sách chỉ hiện tiêu đề cho gọn — bấm vào mới mở ra xem nội dung đầy đủ.
+  const [openIds, setOpenIds] = useState<Set<string>>(new Set());
+  const toggle = (id: string) => setOpenIds((s) => {
+    const next = new Set(s);
+    next.has(id) ? next.delete(id) : next.add(id);
+    return next;
+  });
 
   return (
     <div className="flex flex-col gap-8">
@@ -47,33 +54,43 @@ export default function TaiLieuClient({ docs, canEdit }: { docs: DocItem[]; canE
           </form>
         )}
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {pdfs.length ? pdfs.map((d) => (
-            <div key={d.id} className="card flex flex-col gap-2">
-              <div className="flex items-start gap-2">
-                <span className="text-2xl flex-none">📄</span>
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-bold text-sm truncate">{d.title}</h3>
-                  {d.note && <p className="text-xs text-ink/60 mt-0.5">{d.note}</p>}
-                  <p className="text-xs text-ink/40 mt-0.5">{fmtDateVN(d.created_at.slice(0, 10))}</p>
-                </div>
-              </div>
-              <div className="flex gap-2 mt-1">
-                <a href={d.file_url || '#'} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-primary flex-1 text-center">Xem / Tải xuống</a>
-                {canEdit && (
-                  <button
-                    className="btn btn-sm btn-danger"
-                    disabled={pending}
-                    onClick={() => start(async () => {
-                      if (confirm(`Xoá tài liệu "${d.title}"?`)) {
-                        try { await deleteDocument(d.id, d.file_url); } catch (e: any) { alert(e.message); }
-                      }
-                    })}
-                  >Xoá</button>
+        <div className="flex flex-col gap-2">
+          {pdfs.length ? pdfs.map((d) => {
+            const open = openIds.has(d.id);
+            return (
+              <div key={d.id} className="card !p-0 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggle(d.id)}
+                  className="w-full flex items-center gap-2 p-3 text-left hover:bg-black/[0.03] transition"
+                >
+                  <span className="text-xl flex-none">📄</span>
+                  <span className="flex-1 min-w-0 font-bold text-sm truncate">{d.title}</span>
+                  <span className="text-xs text-ink/40 flex-none">{fmtDateVN(d.created_at.slice(0, 10))}</span>
+                  <span className={`flex-none transition-transform ${open ? 'rotate-180' : ''}`}>▾</span>
+                </button>
+                {open && (
+                  <div className="px-3 pb-3 flex flex-col gap-2 border-t border-black/5 pt-2">
+                    {d.note && <p className="text-xs text-ink/60">{d.note}</p>}
+                    <div className="flex gap-2">
+                      <a href={d.file_url || '#'} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-primary flex-1 text-center">Xem / Tải xuống</a>
+                      {canEdit && (
+                        <button
+                          className="btn btn-sm btn-danger"
+                          disabled={pending}
+                          onClick={() => start(async () => {
+                            if (confirm(`Xoá tài liệu "${d.title}"?`)) {
+                              try { await deleteDocument(d.id, d.file_url); } catch (e: any) { alert(e.message); }
+                            }
+                          })}
+                        >Xoá</button>
+                      )}
+                    </div>
+                  </div>
                 )}
               </div>
-            </div>
-          )) : <p className="text-ink/50 col-span-full">(chưa có tài liệu nào)</p>}
+            );
+          }) : <p className="text-ink/50">(chưa có tài liệu nào)</p>}
         </div>
       </section>
 
@@ -103,44 +120,53 @@ export default function TaiLieuClient({ docs, canEdit }: { docs: DocItem[]; canE
           </form>
         )}
 
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div className="flex flex-col gap-2">
           {videos.length ? videos.map((d) => {
             const id = d.youtube_url ? youtubeId(d.youtube_url) : null;
+            const open = openIds.has(d.id);
             return (
-              <div key={d.id} className="card flex flex-col gap-2">
-                {id ? (
-                  <div className="aspect-video rounded-xl overflow-hidden bg-black">
-                    <iframe
-                      className="w-full h-full"
-                      src={`https://www.youtube.com/embed/${id}`}
-                      title={d.title}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                    />
+              <div key={d.id} className="card !p-0 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggle(d.id)}
+                  className="w-full flex items-center gap-2 p-3 text-left hover:bg-black/[0.03] transition"
+                >
+                  <span className="text-xl flex-none">🥋</span>
+                  <span className="flex-1 min-w-0 font-bold text-sm truncate">{d.title}</span>
+                  <span className={`flex-none transition-transform ${open ? 'rotate-180' : ''}`}>▾</span>
+                </button>
+                {open && (
+                  <div className="px-3 pb-3 flex flex-col gap-2 border-t border-black/5 pt-2">
+                    {id ? (
+                      <div className="aspect-video rounded-xl overflow-hidden bg-black">
+                        <iframe
+                          className="w-full h-full"
+                          src={`https://www.youtube.com/embed/${id}`}
+                          title={d.title}
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                        />
+                      </div>
+                    ) : (
+                      <a href={d.youtube_url || '#'} target="_blank" rel="noopener noreferrer" className="btn btn-sm">Mở video</a>
+                    )}
+                    {d.note && <p className="text-xs text-ink/60">{d.note}</p>}
+                    {canEdit && (
+                      <button
+                        className="btn btn-sm btn-danger w-fit"
+                        disabled={pending}
+                        onClick={() => start(async () => {
+                          if (confirm(`Xoá bài quyền "${d.title}"?`)) {
+                            try { await deleteDocument(d.id, null); } catch (e: any) { alert(e.message); }
+                          }
+                        })}
+                      >Xoá</button>
+                    )}
                   </div>
-                ) : (
-                  <a href={d.youtube_url || '#'} target="_blank" rel="noopener noreferrer" className="btn btn-sm">Mở video</a>
                 )}
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h3 className="font-bold text-sm">{d.title}</h3>
-                    {d.note && <p className="text-xs text-ink/60 mt-0.5">{d.note}</p>}
-                  </div>
-                  {canEdit && (
-                    <button
-                      className="btn btn-sm btn-danger flex-none"
-                      disabled={pending}
-                      onClick={() => start(async () => {
-                        if (confirm(`Xoá bài quyền "${d.title}"?`)) {
-                          try { await deleteDocument(d.id, null); } catch (e: any) { alert(e.message); }
-                        }
-                      })}
-                    >Xoá</button>
-                  )}
-                </div>
               </div>
             );
-          }) : <p className="text-ink/50 col-span-full">(chưa có bài quyền nào)</p>}
+          }) : <p className="text-ink/50">(chưa có bài quyền nào)</p>}
         </div>
       </section>
     </div>

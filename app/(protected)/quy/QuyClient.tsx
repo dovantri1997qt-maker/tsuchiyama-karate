@@ -66,15 +66,21 @@ export default function QuyClient({
   return (
     <div className="flex flex-col gap-4">
       <div className="card flex flex-wrap items-center gap-2">
-        <h1 className="font-extrabold text-lg mr-auto">Quỹ lớp</h1>
-        <select className="rounded-lg border border-black/15 px-2 py-1.5 text-sm" value={year} onChange={(e) => { setYear(Number(e.target.value)); setPersonFilter('all'); }}>
+        <h1 className="font-extrabold text-lg mr-auto">
+          Quỹ lớp
+          <span className="hidden print:inline font-normal text-sm text-ink/60"> — năm {year}</span>
+        </h1>
+        <button className="btn btn-sm no-print" onClick={() => window.print()}>🖨️ In / Xuất PDF</button>
+        <select className="rounded-lg border border-black/15 px-2 py-1.5 text-sm no-print" value={year} onChange={(e) => { setYear(Number(e.target.value)); setPersonFilter('all'); }}>
           {years.map((y) => <option key={y} value={y}>{y}</option>)}
         </select>
-        {canEdit && <button className="btn btn-sm" onClick={() => setShowSettings((v) => !v)}>⚙ Đơn giá &amp; ký hiệu</button>}
+        {canEdit && <button className="btn btn-sm no-print" onClick={() => setShowSettings((v) => !v)}>⚙ Đơn giá &amp; ký hiệu</button>}
       </div>
 
       {canEdit && showSettings && (
-        <SettingsPanel duesPriceTypes={duesPriceTypes} dueSymbols={dueSymbols} pending={pending} act={act} />
+        <div className="no-print">
+          <SettingsPanel duesPriceTypes={duesPriceTypes} dueSymbols={dueSymbols} pending={pending} act={act} />
+        </div>
       )}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -84,7 +90,7 @@ export default function QuyClient({
         <div className="card text-center"><div className="text-xs text-ink/50">Tồn quỹ</div><div className="font-extrabold text-lg">{fmtYen(ton)}</div></div>
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex gap-2 no-print">
         {(['quy', 'thu', 'chi'] as const).map((t) => (
           <button key={t} onClick={() => setTab(t)} className={`btn btn-sm ${tab === t ? 'btn-primary' : ''}`}>
             {t === 'quy' ? 'Đóng quỹ hàng tháng' : t === 'thu' ? 'Thu khác' : 'Khoản chi'}
@@ -209,7 +215,7 @@ function MoneySection({
   return (
     <div className="flex flex-col gap-3">
       {canEdit && (
-        <div className="card">
+        <div className="card no-print">
           <h2 className="font-bold text-sm mb-2">+ Thêm {label} (năm {year})</h2>
           <form
             id={`mf-${table}`}
@@ -228,7 +234,7 @@ function MoneySection({
       )}
       <div className="card">
         <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
-          <select className="rounded-lg border border-black/15 px-2 py-1.5 text-sm" value={personFilter} onChange={(e) => setPersonFilter(e.target.value)}>
+          <select className="rounded-lg border border-black/15 px-2 py-1.5 text-sm no-print" value={personFilter} onChange={(e) => setPersonFilter(e.target.value)}>
             <option value="all">Tất cả người</option>
             {people.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
@@ -236,7 +242,7 @@ function MoneySection({
         </div>
         <div className="overflow-x-auto">
           <table>
-            <thead><tr><th>Ngày</th><th>Nội dung</th><th>Người</th><th>Số tiền</th><th>Ghi chú</th>{canEdit && <th></th>}</tr></thead>
+            <thead><tr><th>Ngày</th><th>Nội dung</th><th>Người</th><th>Số tiền</th><th>Ghi chú</th>{canEdit && <th className="no-print"></th>}</tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
@@ -245,7 +251,7 @@ function MoneySection({
                   <td>{r.person || '—'}</td>
                   <td>{fmtYen(r.amount)}</td>
                   <td>{r.note || '—'}</td>
-                  {canEdit && <td><button className="btn btn-sm btn-danger" disabled={pending} onClick={() => act(async () => { if (confirm('Xoá dòng này?')) await deleteMoney(table, r.id); })}>Xoá</button></td>}
+                  {canEdit && <td className="no-print"><button className="btn btn-sm btn-danger" disabled={pending} onClick={() => act(async () => { if (confirm('Xoá dòng này?')) await deleteMoney(table, r.id); })}>Xoá</button></td>}
                 </tr>
               ))}
               {!rows.length && <tr><td colSpan={canEdit ? 6 : 5} className="text-center text-ink/50 py-6">Chưa có dữ liệu.</td></tr>}

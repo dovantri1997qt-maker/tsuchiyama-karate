@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react';
 import { createClient } from '@/lib/supabase/server';
 import type { Post } from '@/lib/types';
 import { fmtDateVN } from '@/lib/format';
 import { isStaff, getSessionProfile } from '@/lib/auth';
 import Link from 'next/link';
+import { HOME_BLOCKS, resolveOrder, type PageLayoutSettings } from '@/lib/pageLayout';
 
 export const dynamic = 'force-dynamic';
 
@@ -81,20 +83,17 @@ export default async function HomePage() {
   const home: HomeContent = map.home || {};
   const coaches: Coach[] = map.coaches || [];
 
+  const layout: PageLayoutSettings = map.page_layout || {};
+  const homeOrder = resolveOrder(HOME_BLOCKS.map((b) => b.id), layout.home?.order);
+  const homeHidden = new Set(layout.home?.hidden || []);
+
   const session = await getSessionProfile();
   const staff = isStaff(session?.profile.role);
 
-  return (
-    <div className="flex flex-col gap-10">
-      {staff && (
-        <div className="card bg-infoBg text-info text-sm font-semibold flex items-center justify-between flex-wrap gap-2">
-          Bạn đang xem với quyền chỉnh sửa.
-          <Link href="/quan-tri/noi-dung" className="btn btn-sm btn-primary">Sửa nội dung Trang chủ</Link>
-        </div>
-      )}
-
-      {/* Hero */}
+  const blocks: Record<string, ReactNode> = {
+    hero: (
       <section
+        key="hero"
         className="relative rounded-2xl text-white text-center py-16 sm:py-24 px-4 overflow-hidden bg-gradient-to-br from-navy to-navyDark"
         style={home.hero_image ? { backgroundImage: `url(${home.hero_image})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}
       >
@@ -105,11 +104,10 @@ export default async function HomePage() {
           <h1 className="text-3xl sm:text-5xl font-extrabold">{home.hero_title || 'TSUCHIYAMA KARATE'}</h1>
         </div>
       </section>
-
-      <PhotoBlock src={home.group_photo} alt="Toàn đội Tsuchiyama Karate" />
-
-      {/* Giới thiệu ngắn */}
-      <section className="max-w-3xl flex flex-col gap-3">
+    ),
+    group_photo: <PhotoBlock key="group_photo" src={home.group_photo} alt="Toàn đội Tsuchiyama Karate" />,
+    intro: (
+      <section key="intro" className="max-w-3xl flex flex-col gap-3">
         <h2 className="text-xl sm:text-2xl font-extrabold">
           {home.intro_heading || 'Rèn luyện ý chí, kỷ luật qua từng đòn thế Karate truyền thống'}
         </h2>
@@ -120,9 +118,9 @@ export default async function HomePage() {
           {home.intro_cta_text || 'Đăng ký tập thử ngay'}
         </Link>
       </section>
-
-      {/* Đội ngũ HLV */}
-      <section>
+    ),
+    coaches: (
+      <section key="coaches">
         <h2 className="text-xl sm:text-2xl font-extrabold text-center mb-5">Giới thiệu đội ngũ HLV</h2>
         <div className="grid sm:grid-cols-2 gap-4">
           {coaches.length ? (
@@ -147,11 +145,10 @@ export default async function HomePage() {
           )}
         </div>
       </section>
-
-      <PhotoBlock src={home.training_photo} alt="Buổi tập Tsuchiyama Karate" />
-
-      {/* CTA thứ 2 */}
-      <section className="max-w-3xl flex flex-col gap-3">
+    ),
+    training_photo: <PhotoBlock key="training_photo" src={home.training_photo} alt="Buổi tập Tsuchiyama Karate" />,
+    cta2: (
+      <section key="cta2" className="max-w-3xl flex flex-col gap-3">
         <h2 className="text-xl sm:text-2xl font-extrabold">
           {home.cta2_heading || 'Hãy cùng bắt đầu hành trình võ đạo của bạn!'}
         </h2>
@@ -162,9 +159,9 @@ export default async function HomePage() {
           {home.cta2_button_text || 'Xem cách đăng ký'}
         </Link>
       </section>
-
-      {/* Kết nối */}
-      <section className="card bg-navy text-white border-none text-center flex flex-col items-center gap-3 py-10">
+    ),
+    connect: (
+      <section key="connect" className="card bg-navy text-white border-none text-center flex flex-col items-center gap-3 py-10">
         <h2 className="text-lg sm:text-xl font-extrabold tracking-wide">
           {home.connect_heading || 'HÃY KẾT NỐI VỚI NHAU NHÉ!'}
         </h2>
@@ -172,9 +169,9 @@ export default async function HomePage() {
           {home.connect_button_text || 'Đi đến phần đăng ký'}
         </Link>
       </section>
-
-      {/* Hoạt động gần đây */}
-      <section className="flex flex-col gap-4">
+    ),
+    recent_posts: (
+      <section key="recent_posts" className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <h2 className="text-xl sm:text-2xl font-extrabold">Hoạt động gần đây</h2>
           <Link href="/hoat-dong" className="text-sm font-semibold text-navy hover:underline flex-none">Xem tất cả →</Link>
@@ -197,6 +194,19 @@ export default async function HomePage() {
           )}
         </div>
       </section>
+    ),
+  };
+
+  return (
+    <div className="flex flex-col gap-10">
+      {staff && (
+        <div className="card bg-infoBg text-info text-sm font-semibold flex items-center justify-between flex-wrap gap-2">
+          Bạn đang xem với quyền chỉnh sửa.
+          <Link href="/quan-tri/noi-dung" className="btn btn-sm btn-primary">Sửa nội dung Trang chủ</Link>
+        </div>
+      )}
+
+      {homeOrder.filter((id) => !homeHidden.has(id)).map((id) => blocks[id])}
     </div>
   );
 }

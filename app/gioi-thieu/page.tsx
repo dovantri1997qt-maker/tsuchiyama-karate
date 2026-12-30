@@ -1,7 +1,9 @@
+import type { ReactNode } from 'react';
 import { createClient } from '@/lib/supabase/server';
 import { isStaff, getSessionProfile } from '@/lib/auth';
 import Link from 'next/link';
 import RegistrationForm from './RegistrationForm';
+import { ABOUT_BLOCKS, resolveOrder, type PageLayoutSettings } from '@/lib/pageLayout';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,24 +44,23 @@ export default async function AboutPage() {
   const coaches: Coach[] = map.coaches || [];
   const reg: Registration = map.registration || {};
 
+  const layout: PageLayoutSettings = map.page_layout || {};
+  const aboutOrder = resolveOrder(ABOUT_BLOCKS.map((b) => b.id), layout.about?.order);
+  // Mục Đội ngũ HLV đã có ở trang chủ nên mặc định ẩn ở đây để tránh trùng lặp, cho tới khi admin tự chỉnh lại bố cục.
+  const aboutHidden = new Set(layout.about ? layout.about.hidden : ['coaches']);
+
   const session = await getSessionProfile();
   const staff = isStaff(session?.profile.role);
 
-  return (
-    <div className="flex flex-col gap-8">
-      {staff && (
-        <div className="card bg-infoBg text-info text-sm font-semibold flex items-center justify-between">
-          Bạn đang xem với quyền chỉnh sửa.
-          <Link href="/quan-tri/noi-dung" className="btn btn-sm btn-primary">Sửa nội dung trang này</Link>
-        </div>
-      )}
-
-      <section className="card">
+  const blocks: Record<string, ReactNode> = {
+    dojo_intro: (
+      <section key="dojo_intro" className="card">
         <h1 className="text-xl font-extrabold mb-2">{dojo.title || 'Giới thiệu võ đường'}</h1>
         <p className="text-ink/80 whitespace-pre-wrap">{dojo.body || '(chưa có nội dung)'}</p>
       </section>
-
-      <section>
+    ),
+    clubs: (
+      <section key="clubs">
         <h2 className="text-lg font-extrabold mb-3">Các câu lạc bộ trực thuộc</h2>
         <div className="grid sm:grid-cols-2 gap-4">
           {clubs.length ? clubs.map((c, i) => (
@@ -78,8 +79,9 @@ export default async function AboutPage() {
           )) : <p className="text-ink/50">(chưa có thông tin CLB)</p>}
         </div>
       </section>
-
-      <section>
+    ),
+    coaches: (
+      <section key="coaches">
         <h2 className="text-lg font-extrabold mb-3">Đội ngũ huấn luyện viên</h2>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {coaches.length ? coaches.map((c, i) => (
@@ -100,8 +102,9 @@ export default async function AboutPage() {
           )) : <p className="text-ink/50">(chưa có thông tin HLV)</p>}
         </div>
       </section>
-
-      <section id="dang-ky" className="card flex flex-col gap-4">
+    ),
+    registration: (
+      <section key="registration" id="dang-ky" className="card flex flex-col gap-4">
         <div>
           <h2 className="text-lg font-extrabold mb-3">Cách đăng ký tham gia tập luyện</h2>
           {reg.steps?.length ? (
@@ -129,6 +132,19 @@ export default async function AboutPage() {
 
         <RegistrationForm />
       </section>
+    ),
+  };
+
+  return (
+    <div className="flex flex-col gap-8">
+      {staff && (
+        <div className="card bg-infoBg text-info text-sm font-semibold flex items-center justify-between">
+          Bạn đang xem với quyền chỉnh sửa.
+          <Link href="/quan-tri/noi-dung" className="btn btn-sm btn-primary">Sửa nội dung trang này</Link>
+        </div>
+      )}
+
+      {aboutOrder.filter((id) => !aboutHidden.has(id)).map((id) => blocks[id])}
     </div>
   );
 }

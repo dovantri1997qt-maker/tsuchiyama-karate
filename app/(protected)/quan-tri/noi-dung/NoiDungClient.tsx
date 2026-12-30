@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from 'react';
 import { saveContent, uploadContentPhoto } from './actions';
+import DragList from '@/components/DragList';
+import { HOME_BLOCKS, ABOUT_BLOCKS, resolveOrder, type PageLayoutSettings } from '@/lib/pageLayout';
 
 type Brand = { logo_url?: string | null; name?: string; tagline?: string };
 type HomeContent = {
@@ -42,11 +44,41 @@ function PhotoField({
 }
 
 export default function NoiDungClient({
-  brand, home, dojoIntro, clubs, coaches, registration,
-}: { brand: Brand; home: HomeContent; dojoIntro: DojoIntro; clubs: Club[]; coaches: Coach[]; registration: Registration }) {
+  brand, home, dojoIntro, clubs, coaches, registration, pageLayout,
+}: { brand: Brand; home: HomeContent; dojoIntro: DojoIntro; clubs: Club[]; coaches: Coach[]; registration: Registration; pageLayout: PageLayoutSettings }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
+
+  const [homeOrder, setHomeOrder] = useState<string[]>(resolveOrder(HOME_BLOCKS.map((b) => b.id), pageLayout.home?.order));
+  const [homeHidden, setHomeHidden] = useState<Set<string>>(new Set(pageLayout.home?.hidden || []));
+  const [aboutOrder, setAboutOrder] = useState<string[]>(resolveOrder(ABOUT_BLOCKS.map((b) => b.id), pageLayout.about?.order));
+  // Mục Đội ngũ HLV đã có ở trang chủ nên mặc định ẩn ở trang Giới thiệu, cho tới khi admin tự chỉnh lại.
+  const [aboutHidden, setAboutHidden] = useState<Set<string>>(new Set(pageLayout.about ? pageLayout.about.hidden : ['coaches']));
+
+  function saveLayout(next: PageLayoutSettings) {
+    act('Bố cục trang', () => saveContent('page_layout', next));
+  }
+  function updateHomeOrder(order: string[]) {
+    setHomeOrder(order);
+    saveLayout({ home: { order, hidden: Array.from(homeHidden) }, about: { order: aboutOrder, hidden: Array.from(aboutHidden) } });
+  }
+  function toggleHomeHidden(id: string) {
+    const next = new Set(homeHidden);
+    next.has(id) ? next.delete(id) : next.add(id);
+    setHomeHidden(next);
+    saveLayout({ home: { order: homeOrder, hidden: Array.from(next) }, about: { order: aboutOrder, hidden: Array.from(aboutHidden) } });
+  }
+  function updateAboutOrder(order: string[]) {
+    setAboutOrder(order);
+    saveLayout({ home: { order: homeOrder, hidden: Array.from(homeHidden) }, about: { order, hidden: Array.from(aboutHidden) } });
+  }
+  function toggleAboutHidden(id: string) {
+    const next = new Set(aboutHidden);
+    next.has(id) ? next.delete(id) : next.add(id);
+    setAboutHidden(next);
+    saveLayout({ home: { order: homeOrder, hidden: Array.from(homeHidden) }, about: { order: aboutOrder, hidden: Array.from(next) } });
+  }
 
   const [brandState, setBrandState] = useState<Brand>(brand);
   const [homeState, setHomeState] = useState<HomeContent>(home);
@@ -85,6 +117,17 @@ export default function NoiDungClient({
           </label>
         </div>
         <button className="btn btn-primary w-fit" disabled={pending} onClick={() => act('Thương hiệu', () => saveContent('brand', brandState))}>Lưu Thương hiệu</button>
+      </section>
+
+      <section className="card flex flex-col gap-3">
+        <h2 className="font-bold">Sắp xếp bố cục Trang chủ</h2>
+        <p className="text-xs text-ink/50 -mt-1">Kéo ☰ để đổi thứ tự hiển thị các khối, bấm 👁/🚫 để ẩn/hiện một khối. Lưu tự động.</p>
+        <DragList
+          items={HOME_BLOCKS.filter((b) => homeOrder.includes(b.id)).sort((a, b) => homeOrder.indexOf(a.id) - homeOrder.indexOf(b.id))}
+          hidden={homeHidden}
+          onReorder={updateHomeOrder}
+          onToggleHidden={toggleHomeHidden}
+        />
       </section>
 
       <section className="card flex flex-col gap-3">
@@ -135,6 +178,17 @@ export default function NoiDungClient({
         <button className="btn btn-primary w-fit" disabled={pending} onClick={() => act('Trang chủ', () => saveContent('home', homeState))}>Lưu Trang chủ</button>
       </section>
 
+      <section className="card flex flex-col gap-3">
+        <h2 className="font-bold">Sắp xếp bố cục trang Giới thiệu</h2>
+        <p className="text-xs text-ink/50 -mt-1">Kéo ☰ để đổi thứ tự hiển thị các khối, bấm 👁/🚫 để ẩn/hiện một khối. Lưu tự động. (Đội ngũ HLV đang mặc định ẩn ở đây vì đã có ở trang chủ.)</p>
+        <DragList
+          items={ABOUT_BLOCKS.filter((b) => aboutOrder.includes(b.id)).sort((a, b) => aboutOrder.indexOf(a.id) - aboutOrder.indexOf(b.id))}
+          hidden={aboutHidden}
+          onReorder={updateAboutOrder}
+          onToggleHidden={toggleAboutHidden}
+        />
+      </section>
+
       <section className="card flex flex-col gap-2">
         <h2 className="font-bold">Giới thiệu võ đường (trang Giới thiệu)</h2>
         <label className="field">Tiêu đề<input value={intro.title} onChange={(e) => setIntro({ ...intro, title: e.target.value })} /></label>
@@ -183,6 +237,9 @@ export default function NoiDungClient({
 
       <section className="card flex flex-col gap-3">
         <h2 className="font-bold">Đội ngũ HLV</h2>
+        <p className="text-xs text-ink/50 -mt-1">
+          Hiển thị ở Trang chủ và (nếu bật) trang Giới thiệu — dùng mục &quot;Sắp xếp bố cục&quot; phía trên mỗi trang để ẩn/hiện.
+        </p>
         {coachList.map((c, i) => (
           <div key={i} className="grid sm:grid-cols-6 gap-2 items-end border-b pb-3 last:border-0">
             <div className="flex items-center gap-2 sm:col-span-1">

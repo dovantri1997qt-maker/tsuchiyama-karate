@@ -21,6 +21,7 @@ export default async function NoiDungPage() {
       clubs={map.clubs || []}
       coaches={map.coaches || []}
       registration={map.registration || { steps: [] }}
+      pageLayout={map.page_layout || {}}
     />
   );
 }

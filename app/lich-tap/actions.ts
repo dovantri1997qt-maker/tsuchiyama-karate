@@ -42,8 +42,10 @@ export async function deletePractices(ids: string[]) {
   revalidatePath('/lich-tap');
 }
 
-/** Tự tạo các buổi tập cuối tuần (Thứ 7 & Chủ nhật) cho 1 tháng, bỏ qua ngày đã có. */
-export async function generateWeekends(year: number, month: number, timeRange: string, room: string) {
+/** Tự tạo các buổi tập Thứ 7 / Chủ nhật cho một tháng, bỏ qua ngày đã có. Giờ tập của Thứ 7 và Chủ nhật có thể khác nhau. */
+export async function generateWeekends(
+  year: number, month: number, satTime: string, sunTime: string, room: string
+) {
   await requireStaff();
   const supabase = createClient();
   const from = `${year}-${String(month).padStart(2, '0')}-01`;
@@ -57,6 +59,7 @@ export async function generateWeekends(year: number, month: number, timeRange: s
     const day = d.getDay();
     if (day === 0 || day === 6) {
       const iso = d.toISOString().slice(0, 10);
+      const timeRange = day === 6 ? satTime : sunTime;
       if (!have.has(iso)) rows.push({ happened_on: iso, time_range: timeRange || null, room: room || null });
     }
     d.setDate(d.getDate() + 1);

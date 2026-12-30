@@ -69,7 +69,8 @@ export default function LichTapClient({ practice, canEdit }: { practice: Practic
   const [pending, start] = useTransition();
   const [error, setError] = useState('');
   const [genMonth, setGenMonth] = useState(new Date().getMonth() + 1);
-  const [genTime, setGenTime] = useState('19:00 - 20:30');
+  const [genSatTime, setGenSatTime] = useState('19:00 - 20:30');
+  const [genSunTime, setGenSunTime] = useState('19:00 - 20:30');
   const [genRoom, setGenRoom] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [dateFieldKey, setDateFieldKey] = useState(0);
@@ -134,14 +135,15 @@ export default function LichTapClient({ practice, canEdit }: { practice: Practic
                 {Array.from({ length: 12 }, (_, i) => i + 1).map((mo) => <option key={mo} value={mo}>Tháng {mo}</option>)}
               </select>
             </label>
-            <label className="field text-xs">Giờ cuối tuần<input value={genTime} onChange={(e) => setGenTime(e.target.value)} /></label>
+            <label className="field text-xs">Giờ Thứ 7<input value={genSatTime} onChange={(e) => setGenSatTime(e.target.value)} /></label>
+            <label className="field text-xs">Giờ Chủ nhật<input value={genSunTime} onChange={(e) => setGenSunTime(e.target.value)} /></label>
             <label className="field text-xs">Phòng<input value={genRoom} onChange={(e) => setGenRoom(e.target.value)} /></label>
             <button
               className="btn" disabled={pending}
               onClick={() => start(async () => {
                 setError('');
                 try {
-                  const n = await generateWeekends(year, genMonth, genTime, genRoom);
+                  const n = await generateWeekends(year, genMonth, genSatTime, genSunTime, genRoom);
                   alert(`Đã tạo thêm ${n} buổi tập Thứ 7 / Chủ nhật cho tháng ${genMonth}/${year}.`);
                 } catch (e: any) { setError(e.message); }
               })}

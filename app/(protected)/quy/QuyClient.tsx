@@ -20,6 +20,7 @@ export default function QuyClient({
   const [error, setError] = useState('');
   const [tab, setTab] = useState<'quy' | 'chi' | 'thu'>('quy');
   const [personFilter, setPersonFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [showSettings, setShowSettings] = useState(false);
 
   // Thành viên đã nghỉ vẫn hiển thị trong năm họ còn tham gia — chỉ ẩn kể từ năm sau khi đã nghỉ.
@@ -55,9 +56,14 @@ export default function QuyClient({
   const totalThuKhac = incY.reduce((s, e) => s + Number(e.amount), 0);
   const ton = thuQuy + totalThuKhac - totalChi;
 
+  // Trạng thái của người đứng tên khoản thu/chi, tra theo tên trùng với thành viên (nếu có) — dùng để lọc khi in.
+  const statusByName = useMemo(() => new Map(members.map((m) => [m.name, m.status])), [members]);
   const people = (table: MoneyEntry[]) => Array.from(new Set(table.map((e) => e.person).filter(Boolean))) as string[];
-  const filteredExp = personFilter === 'all' ? expY : expY.filter((e) => e.person === personFilter);
-  const filteredInc = personFilter === 'all' ? incY : incY.filter((e) => e.person === personFilter);
+  const byPersonAndStatus = (rows: MoneyEntry[]) => rows
+    .filter((e) => personFilter === 'all' || e.person === personFilter)
+    .filter((e) => statusFilter === 'all' || statusByName.get(e.person || '') === statusFilter);
+  const filteredExp = byPersonAndStatus(expY);
+  const filteredInc = byPersonAndStatus(incY);
 
   function act(fn: () => Promise<any>) {
     start(async () => { setError(''); try { await fn(); } catch (e: any) { setError(e.message); } });
@@ -149,6 +155,7 @@ export default function QuyClient({
           rows={tab === 'chi' ? filteredExp : filteredInc}
           people={people(tab === 'chi' ? expY : incY)}
           personFilter={personFilter} setPersonFilter={setPersonFilter}
+          statusFilter={statusFilter} setStatusFilter={setStatusFilter}
           year={year} canEdit={canEdit} pending={pending} act={act}
         />
       )}
@@ -204,10 +211,12 @@ function SettingsPanel({
 }
 
 function MoneySection({
-  table, rows, people, personFilter, setPersonFilter, year, canEdit, pending, act,
+  table, rows, people, personFilter, setPersonFilter, statusFilter, setStatusFilter, year, canEdit, pending, act,
 }: {
   table: 'expenses' | 'income'; rows: MoneyEntry[]; people: string[];
-  personFilter: string; setPersonFilter: (v: string) => void; year: number;
+  personFilter: string; setPersonFilter: (v: string) => void;
+  statusFilter: string; setStatusFilter: (v: string) => void;
+  year: number;
   canEdit: boolean; pending: boolean; act: (fn: () => Promise<any>) => void;
 }) {
   const label = table === 'expenses' ? 'khoản chi' : 'khoản thu khác';
@@ -238,6 +247,17 @@ function MoneySection({
             <option value="all">Tất cả người</option>
             {people.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
+          <select className="rounded-lg border border-black/15 px-2 py-1.5 text-sm no-print" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} title="Lọc theo trạng thái của người đứng tên (nếu trùng tên thành viên)">
+            <option value="all">Tất cả trạng thái</option>
+            <option value="Đang tập">Đang tập</option>
+            <option value="Tạm nghỉ">Tạm nghỉ</option>
+            <option value="Về VN">Về VN</option>
+            <option value="Đã nghỉ">Đã nghỉ</option>
+          </select>
+          <span className="hidden print:inline text-xs text-ink/60">
+            {personFilter !== 'all' && `Người: ${personFilter}. `}
+            {statusFilter !== 'all' && `Trạng thái: ${statusFilter}.`}
+          </span>
           <div className="font-bold text-sm">Tổng: {fmtYen(total)}</div>
         </div>
         <div className="overflow-x-auto">

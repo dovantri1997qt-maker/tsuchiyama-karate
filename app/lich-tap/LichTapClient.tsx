@@ -1,9 +1,59 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useMemo, useRef, useState, useTransition } from 'react';
 import type { Practice } from '@/lib/types';
 import { weekdayOf } from '@/lib/format';
 import { addPractice, deletePractice, deletePractices, generateWeekends } from './actions';
+
+/** Ô nhập ngày: vừa có thể bấm chọn trên lịch, vừa có thể tự gõ trực tiếp (dd/mm/yyyy). */
+function DateField({ name }: { name: string }) {
+  const [text, setText] = useState('');
+  const [iso, setIso] = useState('');
+  const dateRef = useRef<HTMLInputElement>(null);
+
+  const isoToDmy = (v: string) => {
+    const [y, m, d] = v.split('-');
+    return y && m && d ? `${d}/${m}/${y}` : '';
+  };
+  const dmyToIso = (v: string) => {
+    const m = v.trim().match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (!m) return '';
+    const d = m[1].padStart(2, '0');
+    const mo = m[2].padStart(2, '0');
+    return `${m[3]}-${mo}-${d}`;
+  };
+
+  return (
+    <div className="flex gap-1">
+      <input
+        type="text"
+        inputMode="numeric"
+        placeholder="ngày/tháng/năm"
+        value={text}
+        onChange={(e) => { setText(e.target.value); setIso(dmyToIso(e.target.value)); }}
+      />
+      <button
+        type="button"
+        aria-label="Chọn ngày trên lịch"
+        className="btn btn-sm flex-none px-2.5"
+        onClick={() => {
+          const el = dateRef.current as (HTMLInputElement & { showPicker?: () => void }) | null;
+          if (el?.showPicker) el.showPicker(); else el?.focus();
+        }}
+      >📅</button>
+      <input
+        ref={dateRef}
+        type="date"
+        value={iso}
+        onChange={(e) => { setIso(e.target.value); setText(isoToDmy(e.target.value)); }}
+        style={{ position: 'absolute', opacity: 0, width: 0, height: 0, padding: 0, border: 0, pointerEvents: 'none' }}
+        tabIndex={-1}
+        aria-hidden
+      />
+      <input type="hidden" name={name} value={iso} />
+    </div>
+  );
+}
 
 export default function LichTapClient({ practice, canEdit }: { practice: Practice[]; canEdit: boolean }) {
   const years = useMemo(() => {
@@ -22,6 +72,7 @@ export default function LichTapClient({ practice, canEdit }: { practice: Practic
   const [genTime, setGenTime] = useState('19:00 - 20:30');
   const [genRoom, setGenRoom] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [dateFieldKey, setDateFieldKey] = useState(0);
 
   const list = practice
     .filter((p) => p.happened_on.startsWith(String(year)))
@@ -60,10 +111,17 @@ export default function LichTapClient({ practice, canEdit }: { practice: Practic
         <div className="card flex flex-col gap-3">
           <h2 className="font-bold text-sm">+ Thêm buổi tập</h2>
           <form
-            action={(fd) => start(async () => { setError(''); try { await addPractice(fd); (document.getElementById('pf') as HTMLFormElement)?.reset(); } catch (e: any) { setError(e.message); } })}
+            action={(fd) => start(async () => {
+              setError('');
+              try {
+                await addPractice(fd);
+                (document.getElementById('pf') as HTMLFormElement)?.reset();
+                setDateFieldKey((k) => k + 1);
+              } catch (e: any) { setError(e.message); }
+            })}
             id="pf" className="grid sm:grid-cols-4 gap-2 items-end"
           >
-            <label className="field text-xs">Ngày<input type="date" name="happened_on" required /></label>
+            <label className="field text-xs">Ngày<DateField key={dateFieldKey} name="happened_on" /></label>
             <label className="field text-xs">Giờ<input name="time_range" placeholder="19:00 - 20:30" /></label>
             <label className="field text-xs">Phòng<input name="room" placeholder="Nhà thi đấu A" /></label>
             <label className="field text-xs">Ghi chú<input name="note" /></label>

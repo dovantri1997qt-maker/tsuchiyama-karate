@@ -182,7 +182,7 @@ export default async function HomePage() {
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {(posts as Post[] | null)?.length ? (
             (posts as Post[]).map((p) => (
-              <Link key={p.id} href="/hoat-dong" className="card flex flex-col gap-2 hover:-translate-y-0.5 transition">
+              <Link key={p.id} href={`/hoat-dong/${p.id}`} className="card flex flex-col gap-2 hover:-translate-y-0.5 transition">
                 {p.image_url && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={p.image_url} alt={p.title || ''} className="w-full aspect-[4/3] object-cover rounded-xl" />

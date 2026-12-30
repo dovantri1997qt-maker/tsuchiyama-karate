@@ -32,15 +32,28 @@ export async function deletePractice(id: string) {
   revalidatePath('/lich-tap');
 }
 
-/** Tự tạo các buổi tập cuối tuần (Thứ 7 & Chủ nhật) cho 1 năm, bỏ qua ngày đã có. */
-export async function generateWeekends(year: number, timeRange: string, room: string) {
+/** Xoá nhiều buổi tập cùng lúc. */
+export async function deletePractices(ids: string[]) {
+  await requireStaff();
+  if (!ids.length) return;
+  const supabase = createClient();
+  const { error } = await supabase.from('practice').delete().in('id', ids);
+  if (error) throw new Error(error.message);
+  revalidatePath('/lich-tap');
+}
+
+/** Tự tạo các buổi tập cuối tuần (Thứ 7 & Chủ nhật) cho 1 tháng, bỏ qua ngày đã có. */
+export async function generateWeekends(year: number, month: number, timeRange: string, room: string) {
   await requireStaff();
   const supabase = createClient();
-  const { data: existing } = await supabase.from('practice').select('happened_on').gte('happened_on', `${year}-01-01`).lte('happened_on', `${year}-12-31`);
+  const from = `${year}-${String(month).padStart(2, '0')}-01`;
+  const lastDay = new Date(year, month, 0).getDate();
+  const to = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+  const { data: existing } = await supabase.from('practice').select('happened_on').gte('happened_on', from).lte('happened_on', to);
   const have = new Set((existing || []).map((r) => r.happened_on));
   const rows: { happened_on: string; time_range: string | null; room: string | null }[] = [];
-  const d = new Date(year, 0, 1);
-  while (d.getFullYear() === year) {
+  const d = new Date(year, month - 1, 1);
+  while (d.getMonth() === month - 1) {
     const day = d.getDay();
     if (day === 0 || day === 6) {
       const iso = d.toISOString().slice(0, 10);

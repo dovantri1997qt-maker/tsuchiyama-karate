@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react';
 import { saveContent, uploadContentPhoto } from './actions';
 
+type Brand = { logo_url?: string | null; name?: string; tagline?: string };
 type HomeContent = {
   hero_eyebrow?: string; hero_title?: string; hero_image?: string | null;
   group_photo?: string | null;
@@ -12,7 +13,7 @@ type HomeContent = {
   connect_heading?: string; connect_button_text?: string;
 };
 type DojoIntro = { title: string; body: string };
-type Club = { name: string; address: string; schedule: string };
+type Club = { name: string; address: string; schedule: string; image_url?: string | null };
 type Coach = {
   name: string; belt: string; bio: string; photo_url: string | null;
   facebook?: string; tiktok?: string; phone?: string; email?: string;
@@ -41,15 +42,16 @@ function PhotoField({
 }
 
 export default function NoiDungClient({
-  home, dojoIntro, clubs, coaches, registration,
-}: { home: HomeContent; dojoIntro: DojoIntro; clubs: Club[]; coaches: Coach[]; registration: Registration }) {
+  brand, home, dojoIntro, clubs, coaches, registration,
+}: { brand: Brand; home: HomeContent; dojoIntro: DojoIntro; clubs: Club[]; coaches: Coach[]; registration: Registration }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
 
+  const [brandState, setBrandState] = useState<Brand>(brand);
   const [homeState, setHomeState] = useState<HomeContent>(home);
   const [intro, setIntro] = useState(dojoIntro);
-  const [clubList, setClubList] = useState<Club[]>(clubs.length ? clubs : [{ name: '', address: '', schedule: '' }]);
+  const [clubList, setClubList] = useState<Club[]>(clubs.length ? clubs : [{ name: '', address: '', schedule: '', image_url: null }]);
   const [coachList, setCoachList] = useState<Coach[]>(
     coaches.length ? coaches : [{ name: '', belt: '', bio: '', photo_url: null }]
   );
@@ -70,6 +72,20 @@ export default function NoiDungClient({
       <h1 className="font-extrabold text-lg">Chỉnh sửa nội dung trang web</h1>
       {error && <p className="text-sm text-danger font-semibold">{error}</p>}
       {saved && !error && <p className="text-sm text-good font-semibold">{saved}</p>}
+
+      <section className="card flex flex-col gap-3">
+        <h2 className="font-bold">Thương hiệu (logo &amp; tên hiển thị trên cùng)</h2>
+        <PhotoField label="Logo (thay cho chữ 空手)" url={brandState.logo_url} onUpload={(url) => setBrandState((b) => ({ ...b, logo_url: url }))} />
+        <div className="grid sm:grid-cols-2 gap-3">
+          <label className="field text-xs">Tên hiển thị
+            <input value={brandState.name || ''} onChange={(e) => setBrandState({ ...brandState, name: e.target.value })} placeholder="Tsuchiyama Karate" />
+          </label>
+          <label className="field text-xs">Dòng phụ đề nhỏ
+            <input value={brandState.tagline || ''} onChange={(e) => setBrandState({ ...brandState, tagline: e.target.value })} placeholder="Võ đường & câu lạc bộ" />
+          </label>
+        </div>
+        <button className="btn btn-primary w-fit" disabled={pending} onClick={() => act('Thương hiệu', () => saveContent('brand', brandState))}>Lưu Thương hiệu</button>
+      </section>
 
       <section className="card flex flex-col gap-3">
         <h2 className="font-bold">Trang chủ — Ảnh bìa (Hero)</h2>
@@ -129,15 +145,30 @@ export default function NoiDungClient({
       <section className="card flex flex-col gap-3">
         <h2 className="font-bold">Các câu lạc bộ</h2>
         {clubList.map((c, i) => (
-          <div key={i} className="grid sm:grid-cols-4 gap-2 items-end border-b pb-3 last:border-0">
-            <label className="field text-xs">Tên CLB<input value={c.name} onChange={(e) => setClubList(clubList.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} /></label>
-            <label className="field text-xs">Địa chỉ<input value={c.address} onChange={(e) => setClubList(clubList.map((x, j) => j === i ? { ...x, address: e.target.value } : x))} /></label>
-            <label className="field text-xs">Lịch tập<input value={c.schedule} onChange={(e) => setClubList(clubList.map((x, j) => j === i ? { ...x, schedule: e.target.value } : x))} /></label>
-            <button className="btn btn-sm btn-danger" onClick={() => setClubList(clubList.filter((_, j) => j !== i))}>Xoá</button>
+          <div key={i} className="flex flex-col gap-2 border-b pb-3 last:border-0">
+            <div className="flex items-center gap-2">
+              <div className="w-16 h-16 rounded-lg bg-black/5 flex items-center justify-center overflow-hidden flex-none">
+                {c.image_url ? <img src={c.image_url} alt="" className="w-full h-full object-cover" /> : '🏫'}
+              </div>
+              <input type="file" accept="image/*" className="text-xs" onChange={async (e) => {
+                const f = e.target.files?.[0]; if (!f) return;
+                const fd = new FormData(); fd.set('photo', f);
+                act('Ảnh CLB', async () => {
+                  const url = await uploadContentPhoto(fd);
+                  setClubList((cur) => cur.map((x, j) => j === i ? { ...x, image_url: url } : x));
+                });
+              }} />
+            </div>
+            <div className="grid sm:grid-cols-4 gap-2 items-end">
+              <label className="field text-xs">Tên CLB<input value={c.name} onChange={(e) => setClubList(clubList.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} /></label>
+              <label className="field text-xs">Địa chỉ<input value={c.address} onChange={(e) => setClubList(clubList.map((x, j) => j === i ? { ...x, address: e.target.value } : x))} /></label>
+              <label className="field text-xs">Lịch tập<input value={c.schedule} onChange={(e) => setClubList(clubList.map((x, j) => j === i ? { ...x, schedule: e.target.value } : x))} /></label>
+              <button className="btn btn-sm btn-danger" onClick={() => setClubList(clubList.filter((_, j) => j !== i))}>Xoá</button>
+            </div>
           </div>
         ))}
         <div className="flex gap-2">
-          <button className="btn btn-sm" onClick={() => setClubList([...clubList, { name: '', address: '', schedule: '' }])}>+ Thêm CLB</button>
+          <button className="btn btn-sm" onClick={() => setClubList([...clubList, { name: '', address: '', schedule: '', image_url: null }])}>+ Thêm CLB</button>
           <button className="btn btn-primary" disabled={pending} onClick={() => act('Danh sách CLB', () => saveContent('clubs', clubList.filter((c) => c.name.trim())))}>Lưu</button>
         </div>
       </section>

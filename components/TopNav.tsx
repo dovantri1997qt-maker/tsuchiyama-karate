@@ -1,18 +1,29 @@
 import Link from 'next/link';
+import { createClient } from '@/lib/supabase/server';
 import { getSessionProfile, isStaff } from '@/lib/auth';
 
 export default async function TopNav() {
-  const session = await getSessionProfile();
+  const supabase = createClient();
+  const [{ data: brandRow }, session] = await Promise.all([
+    supabase.from('site_content').select('value').eq('key', 'brand').maybeSingle(),
+    getSessionProfile(),
+  ]);
+  const brand: { logo_url?: string | null; name?: string; tagline?: string } = brandRow?.value || {};
   const staff = isStaff(session?.profile.role);
 
   return (
     <header className="bg-navy text-white">
       <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-4 flex-wrap">
         <Link href="/" className="flex items-center gap-2.5 mr-auto">
-          <span className="w-9 h-9 rounded-lg bg-gold text-[#1a1200] flex items-center justify-center font-extrabold text-sm flex-none">空手</span>
+          {brand.logo_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={brand.logo_url} alt="" className="w-9 h-9 rounded-lg object-cover flex-none" />
+          ) : (
+            <span className="w-9 h-9 rounded-lg bg-gold text-[#1a1200] flex items-center justify-center font-extrabold text-sm flex-none">空手</span>
+          )}
           <span className="leading-tight">
-            <span className="block font-extrabold text-[15px]">Tsuchiyama Karate</span>
-            <span className="block text-[11px] opacity-75">Võ đường &amp; câu lạc bộ</span>
+            <span className="block font-extrabold text-[15px]">{brand.name || 'Tsuchiyama Karate'}</span>
+            <span className="block text-[11px] opacity-75">{brand.tagline || 'Võ đường & câu lạc bộ'}</span>
           </span>
         </Link>
         <nav className="flex items-center gap-1 flex-wrap text-sm font-semibold">

@@ -15,6 +15,7 @@ export default async function NoiDungPage() {
 
   return (
     <NoiDungClient
+      brand={map.brand || {}}
       home={map.home || {}}
       dojoIntro={map.dojo_intro || { title: '', body: '' }}
       clubs={map.clubs || []}

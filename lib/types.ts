@@ -67,11 +67,14 @@ export type Practice = {
   note: string | null;
 };
 
+export type PostBlock = { type: 'text'; text: string } | { type: 'image'; url: string };
+
 export type Post = {
   id: string;
   title: string | null;
   body: string | null;
   image_url: string | null;
+  blocks: PostBlock[] | null;
   created_at: string;
 };
 

@@ -6,7 +6,7 @@ import RegistrationForm from './RegistrationForm';
 export const dynamic = 'force-dynamic';
 
 type DojoIntro = { title?: string; body?: string };
-type Club = { name?: string; address?: string; schedule?: string; note?: string };
+type Club = { name?: string; address?: string; schedule?: string; note?: string; image_url?: string | null };
 type Coach = {
   name?: string; belt?: string; bio?: string; photo_url?: string | null;
   facebook?: string; tiktok?: string; phone?: string; email?: string;
@@ -63,11 +63,17 @@ export default async function AboutPage() {
         <h2 className="text-lg font-extrabold mb-3">Các câu lạc bộ trực thuộc</h2>
         <div className="grid sm:grid-cols-2 gap-4">
           {clubs.length ? clubs.map((c, i) => (
-            <div key={i} className="card">
-              <h3 className="font-bold">{c.name}</h3>
-              {c.address && <p className="text-sm text-ink/70 mt-1">📍 {c.address}</p>}
-              {c.schedule && <p className="text-sm text-ink/70">🕒 {c.schedule}</p>}
-              {c.note && <p className="text-sm text-ink/60 mt-1">{c.note}</p>}
+            <div key={i} className="card flex flex-col gap-3">
+              {c.image_url && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={c.image_url} alt={c.name || ''} className="w-full aspect-[16/9] object-cover rounded-xl" />
+              )}
+              <div>
+                <h3 className="font-bold">{c.name}</h3>
+                {c.address && <p className="text-sm text-ink/70 mt-1">📍 {c.address}</p>}
+                {c.schedule && <p className="text-sm text-ink/70">🕒 {c.schedule}</p>}
+                {c.note && <p className="text-sm text-ink/60 mt-1">{c.note}</p>}
+              </div>
             </div>
           )) : <p className="text-ink/50">(chưa có thông tin CLB)</p>}
         </div>

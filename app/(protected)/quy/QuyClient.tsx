@@ -11,7 +11,11 @@ export default function QuyClient({
   members: Member[]; dues: Due[]; expenses: MoneyEntry[]; income: MoneyEntry[];
   years: number[]; pricePerMonth: number; canEdit: boolean;
 }) {
-  const [year, setYear] = useState(years[years.length - 1] || new Date().getFullYear());
+  // Mặc định hiển thị theo năm hiện tại (theo ngày hệ thống/trình duyệt), không phải năm xa nhất trong danh sách.
+  const [year, setYear] = useState(() => {
+    const thisYear = new Date().getFullYear();
+    return years.includes(thisYear) ? thisYear : (years[years.length - 1] || thisYear);
+  });
   const [pending, start] = useTransition();
   const [error, setError] = useState('');
   const [tab, setTab] = useState<'quy' | 'chi' | 'thu'>('quy');

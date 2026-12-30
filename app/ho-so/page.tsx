@@ -1,6 +1,10 @@
 import { createClient } from '@/lib/supabase/server';
 import { getSessionProfile } from '@/lib/auth';
 import type { Member, Due, MemberPublic, DueSymbol } from '@/lib/types';
+import type { Metadata } from 'next';
+
+// Trang hồ sơ có thông tin cá nhân từng thành viên — không cho Google thu thập/lập chỉ mục.
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 import HoSoClient from './HoSoClient';
 import PublicHoSoClient from './PublicHoSoClient';
 

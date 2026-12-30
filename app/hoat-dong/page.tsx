@@ -3,8 +3,14 @@ import { isStaff, getSessionProfile } from '@/lib/auth';
 import type { Post } from '@/lib/types';
 import NewPostForm from '../NewPostForm';
 import HoatDongClient from './HoatDongClient';
+import type { Metadata } from 'next';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Hoạt động',
+  description: 'Các hoạt động, buổi tập và sự kiện gần đây của câu lạc bộ Tsuchiyama Karate.',
+};
 
 export default async function HoatDongPage() {
   const supabase = createClient();

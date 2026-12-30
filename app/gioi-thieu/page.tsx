@@ -4,8 +4,14 @@ import { isStaff, getSessionProfile } from '@/lib/auth';
 import Link from 'next/link';
 import RegistrationForm from './RegistrationForm';
 import { ABOUT_BLOCKS, resolveOrder, type PageLayoutSettings } from '@/lib/pageLayout';
+import type { Metadata } from 'next';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Giới thiệu',
+  description: 'Giới thiệu võ đường Tsuchiyama Karate, các câu lạc bộ trực thuộc và cách đăng ký tham gia tập luyện.',
+};
 
 type DojoIntro = { title?: string; body?: string };
 type Club = { name?: string; address?: string; schedule?: string; note?: string; image_url?: string | null };

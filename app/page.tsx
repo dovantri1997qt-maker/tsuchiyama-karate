@@ -5,8 +5,18 @@ import { fmtDateVN } from '@/lib/format';
 import { isStaff, getSessionProfile } from '@/lib/auth';
 import Link from 'next/link';
 import { HOME_BLOCKS, resolveOrder, type PageLayoutSettings } from '@/lib/pageLayout';
+import { SITE_URL, SITE_NAME, SITE_DESCRIPTION } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'SportsActivityLocation',
+  name: SITE_NAME,
+  description: SITE_DESCRIPTION,
+  url: SITE_URL,
+  sport: 'Karate',
+};
 
 type HomeContent = {
   hero_eyebrow?: string;
@@ -199,6 +209,9 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-col gap-10">
+      {/* Dữ liệu có cấu trúc giúp Google hiểu đây là một câu lạc bộ/võ đường thể thao */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+
       {staff && (
         <div className="card bg-infoBg text-info text-sm font-semibold flex items-center justify-between flex-wrap gap-2">
           Bạn đang xem với quyền chỉnh sửa.

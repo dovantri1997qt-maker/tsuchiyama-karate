@@ -8,7 +8,10 @@ import { addPractice, deletePractice, deletePractices, generateWeekends } from '
 export default function LichTapClient({ practice, canEdit }: { practice: Practice[]; canEdit: boolean }) {
   const years = useMemo(() => {
     const s = new Set(practice.map((p) => Number(p.happened_on.slice(0, 4))));
-    s.add(new Date().getFullYear());
+    const thisYear = new Date().getFullYear();
+    s.add(thisYear);
+    // Luôn hiển thị sẵn các năm tới 2030 để có thể tạo lịch trước; có thể bổ sung thêm sau.
+    for (let y = thisYear; y <= 2030; y++) s.add(y);
     return Array.from(s).sort((a, b) => b - a);
   }, [practice]);
   const [year, setYear] = useState(years[0]);

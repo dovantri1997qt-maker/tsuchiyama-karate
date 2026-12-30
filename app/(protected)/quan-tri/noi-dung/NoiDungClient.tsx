@@ -13,7 +13,7 @@ type HomeContent = {
   connect_heading?: string; connect_button_text?: string;
 };
 type DojoIntro = { title: string; body: string };
-type Club = { name: string; address: string; schedule: string; image_url?: string | null };
+type Club = { name: string; address: string; schedule: string; note?: string; image_url?: string | null };
 type Coach = {
   name: string; belt: string; bio: string; photo_url: string | null;
   facebook?: string; tiktok?: string; phone?: string; email?: string;
@@ -51,7 +51,7 @@ export default function NoiDungClient({
   const [brandState, setBrandState] = useState<Brand>(brand);
   const [homeState, setHomeState] = useState<HomeContent>(home);
   const [intro, setIntro] = useState(dojoIntro);
-  const [clubList, setClubList] = useState<Club[]>(clubs.length ? clubs : [{ name: '', address: '', schedule: '', image_url: null }]);
+  const [clubList, setClubList] = useState<Club[]>(clubs.length ? clubs : [{ name: '', address: '', schedule: '', note: '', image_url: null }]);
   const [coachList, setCoachList] = useState<Coach[]>(
     coaches.length ? coaches : [{ name: '', belt: '', bio: '', photo_url: null }]
   );
@@ -165,10 +165,18 @@ export default function NoiDungClient({
               <label className="field text-xs">Lịch tập<input value={c.schedule} onChange={(e) => setClubList(clubList.map((x, j) => j === i ? { ...x, schedule: e.target.value } : x))} /></label>
               <button className="btn btn-sm btn-danger" onClick={() => setClubList(clubList.filter((_, j) => j !== i))}>Xoá</button>
             </div>
+            <label className="field text-xs">
+              Nội dung chi tiết (học phí, quy định, lưu ý…)
+              <textarea
+                rows={4}
+                value={c.note || ''}
+                onChange={(e) => setClubList(clubList.map((x, j) => j === i ? { ...x, note: e.target.value } : x))}
+              />
+            </label>
           </div>
         ))}
         <div className="flex gap-2">
-          <button className="btn btn-sm" onClick={() => setClubList([...clubList, { name: '', address: '', schedule: '', image_url: null }])}>+ Thêm CLB</button>
+          <button className="btn btn-sm" onClick={() => setClubList([...clubList, { name: '', address: '', schedule: '', note: '', image_url: null }])}>+ Thêm CLB</button>
           <button className="btn btn-primary" disabled={pending} onClick={() => act('Danh sách CLB', () => saveContent('clubs', clubList.filter((c) => c.name.trim())))}>Lưu</button>
         </div>
       </section>

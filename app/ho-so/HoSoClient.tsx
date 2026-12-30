@@ -1,14 +1,37 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Member, Due, DueSymbol } from '@/lib/types';
 import { ageFrom, fmtDateVN, nextBirthday } from '@/lib/format';
 
 export default function HoSoClient({
   members, dues, years, dueSymbols,
 }: { members: Member[]; dues: Due[]; years: number[]; dueSymbols: DueSymbol[] }) {
-  const active = useMemo(() => members.filter((m) => m.status !== 'Đã nghỉ').sort((a, b) => a.name.localeCompare(b.name, 'vi')), [members]);
+  // Sắp xếp theo thứ tự mã số (tăng dần) để bấm mũi tên/phím mũi tên chuyển qua lại cho đúng thứ tự.
+  const active = useMemo(
+    () => members.filter((m) => m.status !== 'Đã nghỉ').sort((a, b) => Number(a.code) - Number(b.code)),
+    [members]
+  );
   const [memberId, setMemberId] = useState(active[0]?.id || '');
+  const currentIndex = active.findIndex((x) => x.id === memberId);
+  const goTo = (i: number) => {
+    if (i < 0 || i >= active.length) return;
+    setMemberId(active[i].id);
+  };
+  const goPrev = () => goTo(currentIndex - 1);
+  const goNext = () => goTo(currentIndex + 1);
+
+  // Bấm phím mũi tên trái/phải để xem hồ sơ trước/sau — bỏ qua khi đang gõ vào ô nhập/chọn khác.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+      if (e.key === 'ArrowLeft') goPrev();
+      else if (e.key === 'ArrowRight') goNext();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [currentIndex, active]);
   // Mặc định hiển thị theo năm hiện tại (theo ngày hệ thống/trình duyệt), không phải năm xa nhất trong danh sách.
   const [year, setYear] = useState(() => {
     const thisYear = new Date().getFullYear();
@@ -43,12 +66,15 @@ export default function HoSoClient({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="card flex gap-2 no-print">
+      <div className="card flex items-center gap-2 no-print">
+        <button className="btn flex-none" disabled={currentIndex <= 0} onClick={goPrev} title="Hồ sơ trước (phím ←)">◀</button>
         <select className="flex-1 rounded-lg border border-black/15 px-3 py-2" value={memberId} onChange={(e) => setMemberId(e.target.value)}>
-          {active.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+          {active.map((o) => <option key={o.id} value={o.id}>#{o.code} · {o.name}</option>)}
         </select>
+        <button className="btn flex-none" disabled={currentIndex >= active.length - 1} onClick={goNext} title="Hồ sơ sau (phím →)">▶</button>
         <button className="btn flex-none" onClick={() => window.print()}>🖨️ In / Xuất PDF</button>
       </div>
+      <p className="text-xs text-ink/40 -mt-2 no-print">Mẹo: dùng phím mũi tên ← → trên bàn phím để xem hồ sơ trước/sau (theo thứ tự mã số #{active[0]?.code}–#{active[active.length - 1]?.code}). Hồ sơ {currentIndex + 1}/{active.length}.</p>
       <div className="card">
         <div className="flex gap-4 flex-wrap items-start">
           <div className="w-32 h-32 rounded-xl bg-black/5 flex-none flex items-center justify-center overflow-hidden text-3xl">

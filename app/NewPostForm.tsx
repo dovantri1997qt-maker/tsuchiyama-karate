@@ -4,17 +4,22 @@ import { useState, useTransition } from 'react';
 import { createPost } from './actions-posts';
 
 type Block =
-  | { type: 'text'; text: string }
-  | { type: 'image'; file: File; preview: string };
+  | { id: string; type: 'text'; text: string }
+  | { id: string; type: 'image'; file: File; preview: string };
+
+let blockIdSeq = 0;
+const newBlockId = () => `b${Date.now()}_${blockIdSeq++}`;
 
 export default function NewPostForm() {
   const [title, setTitle] = useState('');
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [pending, start] = useTransition();
   const [error, setError] = useState('');
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
 
-  const addText = () => setBlocks((b) => [...b, { type: 'text', text: '' }]);
-  const addImage = (file: File) => setBlocks((b) => [...b, { type: 'image', file, preview: URL.createObjectURL(file) }]);
+  const addText = () => setBlocks((b) => [...b, { id: newBlockId(), type: 'text', text: '' }]);
+  const addImage = (file: File) => setBlocks((b) => [...b, { id: newBlockId(), type: 'image', file, preview: URL.createObjectURL(file) }]);
   const updateText = (i: number, text: string) =>
     setBlocks((b) => b.map((x, idx) => (idx === i && x.type === 'text' ? { ...x, text } : x)));
   const removeBlock = (i: number) => setBlocks((b) => b.filter((_, idx) => idx !== i));
@@ -26,6 +31,21 @@ export default function NewPostForm() {
       [copy[i], copy[j]] = [copy[j], copy[i]];
       return copy;
     });
+
+  function handleDrop(targetId: string) {
+    setOverId(null);
+    if (!dragId || dragId === targetId) { setDragId(null); return; }
+    setBlocks((b) => {
+      const copy = [...b];
+      const from = copy.findIndex((x) => x.id === dragId);
+      const to = copy.findIndex((x) => x.id === targetId);
+      if (from === -1 || to === -1) return b;
+      const [moved] = copy.splice(from, 1);
+      copy.splice(to, 0, moved);
+      return copy;
+    });
+    setDragId(null);
+  }
 
   const reset = () => { setTitle(''); setBlocks([]); };
 
@@ -59,8 +79,19 @@ export default function NewPostForm() {
       {blocks.length > 0 && (
         <div className="flex flex-col gap-2">
           {blocks.map((blk, i) => (
-            <div key={i} className="border border-black/10 rounded-lg p-2 flex gap-2 items-start">
-              <div className="flex flex-col gap-1 flex-none pt-1">
+            <div
+              key={blk.id}
+              draggable
+              onDragStart={() => setDragId(blk.id)}
+              onDragOver={(e) => { e.preventDefault(); setOverId(blk.id); }}
+              onDragLeave={() => setOverId((id) => (id === blk.id ? null : id))}
+              onDrop={() => handleDrop(blk.id)}
+              onDragEnd={() => { setDragId(null); setOverId(null); }}
+              className={`border rounded-lg p-2 flex gap-2 items-start bg-white transition
+                ${overId === blk.id ? 'border-navy border-2' : 'border-black/10'}`}
+            >
+              <div className="flex flex-col items-center gap-1 flex-none pt-1">
+                <span className="text-ink/30 cursor-grab active:cursor-grabbing select-none" title="Kéo để đổi vị trí">☰</span>
                 <button type="button" className="text-xs disabled:opacity-30" disabled={i === 0} onClick={() => move(i, -1)}>▲</button>
                 <button type="button" className="text-xs disabled:opacity-30" disabled={i === blocks.length - 1} onClick={() => move(i, 1)}>▼</button>
               </div>
@@ -93,7 +124,7 @@ export default function NewPostForm() {
             onChange={(e) => { const f = e.target.files?.[0]; if (f) addImage(f); e.target.value = ''; }}
           />
         </label>
-        <span className="text-xs text-ink/40">Thêm nhiều đoạn văn và ảnh xen kẽ theo thứ tự bạn muốn hiển thị.</span>
+        <span className="text-xs text-ink/40">Kéo ☰ (hoặc bấm ▲▼) để sắp xếp đoạn văn và ảnh theo thứ tự bạn muốn hiển thị.</span>
       </div>
 
       {error && <p className="text-xs text-danger font-semibold">{error}</p>}

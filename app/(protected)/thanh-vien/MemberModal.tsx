@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, useTransition } from 'react';
+import Link from 'next/link';
 import { BELTS, STATUSES, type Member, type DuesPriceType } from '@/lib/types';
 import { fmtDateVN } from '@/lib/format';
 import { saveMember, deleteMember } from './actions';
@@ -15,8 +16,11 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export default function MemberModal({
-  member, priceTypes, canEdit, onClose,
-}: { member: Member | Partial<Member> | null; priceTypes: DuesPriceType[]; canEdit: boolean; onClose: () => void }) {
+  member, priceTypes, canEdit, onClose, messageAccountId, myUserId,
+}: {
+  member: Member | Partial<Member> | null; priceTypes: DuesPriceType[]; canEdit: boolean; onClose: () => void;
+  messageAccountId?: string | null; myUserId?: string | null;
+}) {
   const isNew = !member?.id;
   const ref = useRef<HTMLFormElement>(null);
   const [pending, start] = useTransition();
@@ -24,6 +28,9 @@ export default function MemberModal({
   const [preview, setPreview] = useState<string | null>(member?.photo_url || null);
 
   if (member === null) return null;
+
+  // Chỉ hiện nút nhắn tin khi hồ sơ này có gắn tài khoản, và không phải tài khoản của chính mình.
+  const canMessage = !!messageAccountId && messageAccountId !== myUserId;
 
   // Không có quyền chỉnh sửa (thành viên thường): chỉ xem thông tin, không có ô nhập/nút lưu/xoá.
   if (!canEdit) {
@@ -60,7 +67,10 @@ export default function MemberModal({
             </div>
             {m.note && <InfoRow label="Ghi chú" value={<span className="whitespace-pre-wrap">{m.note}</span>} />}
             {m.achievements && <InfoRow label="Thành tích đạt được" value={<span className="whitespace-pre-wrap">{m.achievements}</span>} />}
-            <div className="flex justify-end pt-2">
+            <div className="flex justify-between items-center pt-2">
+              {canMessage ? (
+                <Link href={`/tin-nhan/${messageAccountId}`} className="btn btn-primary btn-sm">✉️ Nhắn tin</Link>
+              ) : <span />}
               <button className="btn" onClick={onClose}>Đóng</button>
             </div>
           </div>
@@ -139,16 +149,21 @@ export default function MemberModal({
           </label>
           {error && <p className="text-sm text-danger font-semibold">{error}</p>}
           <div className="flex justify-between items-center pt-2">
-            {!isNew ? (
-              <button
-                type="button" className="btn btn-danger"
-                onClick={() => start(async () => {
-                  if (confirm(`Xoá thành viên "${member?.name}"? Không thể hoàn tác.`)) {
-                    try { await deleteMember(member!.id!); onClose(); } catch (e: any) { setError(e.message); }
-                  }
-                })}
-              >Xoá</button>
-            ) : <span />}
+            <div className="flex gap-2">
+              {!isNew && (
+                <button
+                  type="button" className="btn btn-danger"
+                  onClick={() => start(async () => {
+                    if (confirm(`Xoá thành viên "${member?.name}"? Không thể hoàn tác.`)) {
+                      try { await deleteMember(member!.id!); onClose(); } catch (e: any) { setError(e.message); }
+                    }
+                  })}
+                >Xoá</button>
+              )}
+              {canMessage && (
+                <Link href={`/tin-nhan/${messageAccountId}`} className="btn btn-sm">✉️ Nhắn tin</Link>
+              )}
+            </div>
             <div className="flex gap-2">
               <button type="button" className="btn" onClick={onClose}>Huỷ</button>
               <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? 'Đang lưu…' : 'Lưu'}</button>

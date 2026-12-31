@@ -3,9 +3,10 @@ import type { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
 import { getSessionProfile, isAdmin, isStaff } from '@/lib/auth';
 import { fmtDateVN } from '@/lib/format';
-import { BELT_COLOR, type Member } from '@/lib/types';
+import { BELT_COLOR, type Member, type DirectMessage, type PublicProfile } from '@/lib/types';
 import SelfServiceForms from './SelfServiceForms';
 import MyProfileForm from './MyProfileForm';
+import InboxClient from './InboxClient';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,9 +18,10 @@ export default async function TaiKhoanPage() {
   const admin = isAdmin(session!.profile.role);
   const staff = isStaff(session!.profile.role);
 
+  const supabase = createClient();
+
   let myMember: Member | null = null;
   if (!staff && session!.profile.member_id) {
-    const supabase = createClient();
     const { data } = await supabase
       .from('members')
       .select('*')
@@ -27,6 +29,16 @@ export default async function TaiKhoanPage() {
       .maybeSingle();
     myMember = (data as Member) || null;
   }
+
+  // Gộp luôn "Tin nhắn" vào trang Tài khoản cho gọn menu, thay vì 1 trang riêng.
+  const [{ data: dmMessages }, { data: dmContacts }] = await Promise.all([
+    supabase
+      .from('direct_messages')
+      .select('*')
+      .or(`sender_id.eq.${session!.userId},recipient_id.eq.${session!.userId}`)
+      .order('created_at', { ascending: false }),
+    supabase.from('profiles_public').select('*').neq('id', session!.userId).order('display_name'),
+  ]);
 
   return (
     <div className="flex flex-col gap-5 max-w-2xl">
@@ -37,6 +49,14 @@ export default async function TaiKhoanPage() {
           {admin ? 'Quản trị viên' : staff ? 'Huấn luyện viên' : 'Thành viên'}
         </p>
       </div>
+
+      <section className="card flex flex-col gap-3">
+        <InboxClient
+          myUserId={session!.userId}
+          messages={(dmMessages as DirectMessage[] | null) || []}
+          contacts={(dmContacts as PublicProfile[] | null) || []}
+        />
+      </section>
 
       {admin && (
         <section className="card flex flex-col gap-2">

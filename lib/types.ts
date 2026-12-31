@@ -186,6 +186,7 @@ export type PublicProfile = {
   id: string;
   display_name: string | null;
   role: string | null;
+  member_id: string | null;
 };
 
 /** 1 tin nhắn riêng (1-1) giữa 2 tài khoản. */

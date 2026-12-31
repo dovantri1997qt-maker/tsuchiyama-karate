@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getSessionProfile } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
+import { DM_MESSAGE_LIMIT } from '@/lib/dmLimit';
 
 const MAX_IMAGE_BYTES = 6 * 1024 * 1024; // ảnh đã nén ở trình duyệt nên thường nhỏ hơn nhiều.
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
@@ -31,15 +32,28 @@ export async function sendDirectMessage(recipientId: string, formData: FormData)
 
   if (!content && !image_url) throw new Error('Vui lòng nhập nội dung hoặc đính kèm ảnh.');
 
-  // sender_id được trigger set_dm_sender() tự gán từ phiên đăng nhập ở server.
   const supabase = createClient();
+
+  // Giới hạn dung lượng hộp thư của từng tài khoản: đếm tổng số tin (gửi + nhận) của NGƯỜI GỬI.
+  // Đầy thì chặn gửi tiếp, yêu cầu tự dọn bớt (xóa tất cả hoặc chọn nhiều tin để xóa).
+  const { count: mineCount } = await supabase
+    .from('direct_messages')
+    .select('id', { count: 'exact', head: true })
+    .or(`sender_id.eq.${session.userId},recipient_id.eq.${session.userId}`);
+  if ((mineCount || 0) >= DM_MESSAGE_LIMIT) {
+    throw new Error(
+      `Hộp thư của bạn đã đầy (tối đa ${DM_MESSAGE_LIMIT} tin nhắn). Vui lòng xóa bớt tin nhắn (chọn nhiều tin để xóa, hoặc xóa tất cả trong trang Tài khoản) trước khi gửi tiếp.`
+    );
+  }
+
+  // sender_id được trigger set_dm_sender() tự gán từ phiên đăng nhập ở server.
   const { error } = await supabase.from('direct_messages').insert({
     recipient_id: recipientId,
     content: content || '',
     image_url,
   });
   if (error) throw new Error(error.message);
-  revalidatePath('/tin-nhan');
+  revalidatePath('/tai-khoan');
   revalidatePath(`/tin-nhan/${recipientId}`);
 }
 
@@ -54,7 +68,7 @@ export async function markThreadRead(otherUserId: string) {
     .eq('recipient_id', session.userId)
     .eq('sender_id', otherUserId)
     .is('read_at', null);
-  revalidatePath('/tin-nhan');
+  revalidatePath('/tai-khoan');
 }
 
 /** Số tin nhắn chưa đọc — dùng để hiện huy hiệu ở menu điều hướng. */
@@ -70,7 +84,7 @@ export async function getUnreadDmCount(): Promise<number> {
   return count || 0;
 }
 
-/** Thu hồi tin nhắn — RLS chỉ cho phép người gửi hoặc admin/HLV. */
+/** Thu hồi 1 tin nhắn — RLS cho phép người gửi, người nhận, hoặc admin/HLV. */
 export async function deleteDirectMessage(id: string, otherUserId: string) {
   const session = await getSessionProfile();
   if (!session) throw new Error('Vui lòng đăng nhập.');
@@ -78,4 +92,30 @@ export async function deleteDirectMessage(id: string, otherUserId: string) {
   const { error } = await supabase.from('direct_messages').delete().eq('id', id);
   if (error) throw new Error('Không thể xoá tin nhắn này.');
   revalidatePath(`/tin-nhan/${otherUserId}`);
+  revalidatePath('/tai-khoan');
+}
+
+/** Xóa nhiều tin nhắn đã chọn trong 1 cuộc trò chuyện — dùng để dọn bớt hộp thư khi gần/đã đầy. */
+export async function deleteManyDirectMessages(ids: string[], otherUserId: string) {
+  const session = await getSessionProfile();
+  if (!session) throw new Error('Vui lòng đăng nhập.');
+  if (!ids.length) return;
+  const supabase = createClient();
+  const { error } = await supabase.from('direct_messages').delete().in('id', ids);
+  if (error) throw new Error('Không thể xóa các tin nhắn đã chọn.');
+  revalidatePath(`/tin-nhan/${otherUserId}`);
+  revalidatePath('/tai-khoan');
+}
+
+/** Xóa sạch toàn bộ hộp thư (mọi cuộc trò chuyện) của chính mình — dùng khi hộp thư đã đầy. */
+export async function clearAllDirectMessages() {
+  const session = await getSessionProfile();
+  if (!session) throw new Error('Vui lòng đăng nhập.');
+  const supabase = createClient();
+  const { error } = await supabase
+    .from('direct_messages')
+    .delete()
+    .or(`sender_id.eq.${session.userId},recipient_id.eq.${session.userId}`);
+  if (error) throw new Error('Không thể xóa hộp thư.');
+  revalidatePath('/tai-khoan');
 }

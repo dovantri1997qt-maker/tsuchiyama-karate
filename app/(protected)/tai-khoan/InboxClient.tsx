@@ -1,0 +1,187 @@
+'use client';
+
+import { useMemo, useState, useTransition } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import type { DirectMessage, PublicProfile } from '@/lib/types';
+import { normalizeSearch } from '@/lib/format';
+import { DM_MESSAGE_LIMIT } from '@/lib/dmLimit';
+import { clearAllDirectMessages } from '../tin-nhan/actions';
+
+const ROLE_LABEL: Record<string, string> = { admin: 'Admin', coach: 'HLV', member: 'Thành viên' };
+
+function timeAgoVN(iso: string): string {
+  const diffSec = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+  if (diffSec < 45) return 'vừa xong';
+  if (diffSec < 3600) return `${Math.round(diffSec / 60)} phút trước`;
+  if (diffSec < 86400) return `${Math.round(diffSec / 3600)} giờ trước`;
+  return `${Math.round(diffSec / 86400)} ngày trước`;
+}
+
+type Conversation = {
+  otherId: string;
+  lastMessage: DirectMessage;
+  unreadCount: number;
+};
+
+export default function InboxClient({
+  myUserId, messages, contacts,
+}: { myUserId: string; messages: DirectMessage[]; contacts: PublicProfile[] }) {
+  const router = useRouter();
+  const [showPicker, setShowPicker] = useState(false);
+  const [pickerQuery, setPickerQuery] = useState('');
+  const [pending, start] = useTransition();
+  const [clearError, setClearError] = useState('');
+
+  const usage = messages.length;
+  const isFull = usage >= DM_MESSAGE_LIMIT;
+  const usagePct = Math.min(100, Math.round((usage / DM_MESSAGE_LIMIT) * 100));
+
+  const handleClearAll = () =>
+    start(async () => {
+      if (!confirm(`Xóa toàn bộ ${usage} tin nhắn trong hộp thư của bạn? Không thể hoàn tác.`)) return;
+      setClearError('');
+      try {
+        await clearAllDirectMessages();
+      } catch (e: any) {
+        setClearError(e.message || 'Có lỗi xảy ra.');
+      }
+    });
+
+  const contactsById = useMemo(() => {
+    const m = new Map<string, PublicProfile>();
+    contacts.forEach((c) => m.set(c.id, c));
+    return m;
+  }, [contacts]);
+
+  // messages đã sắp xếp mới nhất trước → tin đầu tiên gặp của mỗi "người kia" chính là tin mới nhất.
+  const conversations = useMemo(() => {
+    const map = new Map<string, Conversation>();
+    for (const m of messages) {
+      const otherId = m.sender_id === myUserId ? m.recipient_id : m.sender_id;
+      const isUnreadToMe = m.recipient_id === myUserId && !m.read_at;
+      const existing = map.get(otherId);
+      if (!existing) {
+        map.set(otherId, { otherId, lastMessage: m, unreadCount: isUnreadToMe ? 1 : 0 });
+      } else if (isUnreadToMe) {
+        existing.unreadCount += 1;
+      }
+    }
+    return Array.from(map.values());
+  }, [messages, myUserId]);
+
+  const filteredContacts = useMemo(() => {
+    const needle = normalizeSearch(pickerQuery).trim();
+    const list = needle
+      ? contacts.filter((c) => normalizeSearch(c.display_name || '').includes(needle))
+      : contacts;
+    return list;
+  }, [contacts, pickerQuery]);
+
+  const openThread = (id: string) => {
+    setShowPicker(false);
+    setPickerQuery('');
+    router.push(`/tin-nhan/${id}`);
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <h2 className="font-bold">✉️ Tin nhắn</h2>
+        <div className="relative">
+          <button type="button" className="btn btn-primary" onClick={() => setShowPicker((v) => !v)}>
+            + Tin nhắn mới
+          </button>
+          {showPicker && (
+            <div className="absolute z-10 top-full right-0 mt-1 w-64 max-h-80 overflow-y-auto bg-white border border-black/10 rounded-xl shadow-lg p-2 flex flex-col gap-1">
+              <input
+                autoFocus
+                value={pickerQuery}
+                onChange={(e) => setPickerQuery(e.target.value)}
+                placeholder="Tìm tên…"
+                className="w-full rounded-lg border border-black/15 px-2 py-1.5 text-sm mb-1"
+              />
+              {filteredContacts.length ? (
+                filteredContacts.map((c) => (
+                  <button
+                    key={c.id}
+                    onClick={() => openThread(c.id)}
+                    className="flex items-center justify-between gap-2 text-sm px-2 py-1.5 rounded-lg hover:bg-black/5 text-left"
+                  >
+                    <span className="font-semibold">{c.display_name || 'Thành viên'}</span>
+                    <span className="text-xs text-ink/40">{c.role ? ROLE_LABEL[c.role] || c.role : ''}</span>
+                  </button>
+                ))
+              ) : (
+                <p className="text-xs text-ink/50 px-2 py-1.5">Không tìm thấy.</p>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center justify-between text-xs text-ink/50">
+          <span>Dung lượng hộp thư: {usage}/{DM_MESSAGE_LIMIT} tin nhắn</span>
+          {isFull && <span className="text-danger font-semibold">Đã đầy</span>}
+        </div>
+        <div className="h-1.5 rounded-full bg-black/10 overflow-hidden">
+          <div
+            className={`h-full rounded-full ${isFull ? 'bg-danger' : usagePct > 80 ? 'bg-warn' : 'bg-navy'}`}
+            style={{ width: `${usagePct}%` }}
+          />
+        </div>
+      </div>
+
+      {isFull && (
+        <div className="card bg-dangerBg border border-danger/30 flex flex-col sm:flex-row sm:items-center gap-2 justify-between">
+          <p className="text-sm text-danger">
+            Hộp thư của bạn đã đầy ({DM_MESSAGE_LIMIT} tin nhắn). Hãy chọn nhiều tin trong từng cuộc trò chuyện để xóa bớt,
+            hoặc xóa toàn bộ hộp thư bên dưới trước khi gửi tiếp.
+          </p>
+          <button type="button" className="btn btn-danger flex-none" disabled={pending} onClick={handleClearAll}>
+            {pending ? 'Đang xóa…' : '🗑️ Xóa tất cả tin nhắn'}
+          </button>
+        </div>
+      )}
+      {clearError && <p className="text-xs text-danger font-semibold">{clearError}</p>}
+
+      <div className="flex flex-col gap-2">
+        {conversations.length ? (
+          conversations.map((c) => {
+            const contact = contactsById.get(c.otherId);
+            const name = contact?.display_name || 'Thành viên';
+            const preview = c.lastMessage.content || (c.lastMessage.image_url ? '📷 Hình ảnh' : '');
+            const mine = c.lastMessage.sender_id === myUserId;
+            return (
+              <Link
+                key={c.otherId}
+                href={`/tin-nhan/${c.otherId}`}
+                className="card flex items-center gap-3 hover:-translate-y-0.5 transition"
+              >
+                <div className="w-11 h-11 rounded-full bg-black/5 flex items-center justify-center font-extrabold text-ink/40 flex-none">
+                  {name[0] || '?'}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-sm">{name}</span>
+                    <span className="text-xs text-ink/40 flex-none">{timeAgoVN(c.lastMessage.created_at)}</span>
+                  </div>
+                  <p className={`text-sm truncate ${c.unreadCount ? 'font-semibold text-ink' : 'text-ink/60'}`}>
+                    {mine && <span className="text-ink/40">Bạn: </span>}
+                    {preview}
+                  </p>
+                </div>
+                {c.unreadCount > 0 && (
+                  <span className="badge badge-good flex-none">{c.unreadCount}</span>
+                )}
+              </Link>
+            );
+          })
+        ) : (
+          <div className="card text-center text-ink/50">Chưa có cuộc trò chuyện nào. Bấm &quot;+ Tin nhắn mới&quot; để bắt đầu.</div>
+        )}
+      </div>
+    </div>
+  );
+}

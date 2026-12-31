@@ -29,8 +29,11 @@ const PRINT_COLUMNS: PrintColumn[] = [
 ];
 
 export default function MembersClient({
-  members, priceTypes, canEdit, canPrint,
-}: { members: Member[]; priceTypes: DuesPriceType[]; canEdit: boolean; canPrint: boolean }) {
+  members, priceTypes, canEdit, canPrint, accountIdByMemberId, myUserId,
+}: {
+  members: Member[]; priceTypes: DuesPriceType[]; canEdit: boolean; canPrint: boolean;
+  accountIdByMemberId: Record<string, string>; myUserId: string | null;
+}) {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [editing, setEditing] = useState<Member | Partial<Member> | null | undefined>(undefined);
@@ -127,7 +130,14 @@ export default function MembersClient({
       )}
 
       {editing !== undefined && (
-        <MemberModal member={editing} priceTypes={priceTypes} canEdit={canEdit} onClose={() => setEditing(undefined)} />
+        <MemberModal
+          member={editing}
+          priceTypes={priceTypes}
+          canEdit={canEdit}
+          onClose={() => setEditing(undefined)}
+          messageAccountId={editing?.id ? accountIdByMemberId[editing.id] || null : null}
+          myUserId={myUserId}
+        />
       )}
     </div>
   );

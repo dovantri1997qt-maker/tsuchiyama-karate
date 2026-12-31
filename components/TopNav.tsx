@@ -41,14 +41,13 @@ export default async function TopNav() {
           {session && (
             <>
               <Link href="/chat" className="px-3 py-2 rounded-full hover:bg-white/10">💬 Chat</Link>
-              <Link href="/tin-nhan" className="px-3 py-2 rounded-full hover:bg-white/10 flex items-center">
-                ✉️ Tin nhắn
-                <DmUnreadBadge initialCount={unreadDm} />
-              </Link>
               <Link href="/thanh-vien" className="px-3 py-2 rounded-full hover:bg-white/10">Thành viên</Link>
               <Link href="/sinh-nhat" className="px-3 py-2 rounded-full hover:bg-white/10">Sinh nhật</Link>
               <Link href="/quy" className="px-3 py-2 rounded-full hover:bg-white/10">Quỹ</Link>
-              <Link href="/tai-khoan" className="px-3 py-2 rounded-full hover:bg-white/10">Tài khoản</Link>
+              <Link href="/tai-khoan" className="px-3 py-2 rounded-full hover:bg-white/10 flex items-center">
+                Tài khoản
+                <DmUnreadBadge initialCount={unreadDm} />
+              </Link>
               {admin && <Link href="/quan-tri/tai-khoan" className="px-3 py-2 rounded-full hover:bg-white/10">Quản trị</Link>}
               {staff && <Link href="/quan-tri/dang-ky" className="px-3 py-2 rounded-full hover:bg-white/10">Đăng ký mới</Link>}
             </>

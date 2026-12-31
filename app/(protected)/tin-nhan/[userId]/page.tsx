@@ -36,7 +36,7 @@ export default async function ThreadPage({ params }: { params: { userId: string 
 
   return (
     <div className="flex flex-col gap-4">
-      <Link href="/tin-nhan" className="text-sm font-semibold text-navy hover:underline w-fit">← Tất cả tin nhắn</Link>
+      <Link href="/tai-khoan" className="text-sm font-semibold text-navy hover:underline w-fit">← Tất cả tin nhắn</Link>
       <ThreadClient
         myUserId={session.userId}
         other={other as PublicProfile}

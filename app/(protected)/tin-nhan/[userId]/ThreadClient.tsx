@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { DirectMessage, PublicProfile } from '@/lib/types';
 import { compressImage } from '@/lib/imageCompress';
-import { sendDirectMessage, markThreadRead, deleteDirectMessage } from '../actions';
+import { sendDirectMessage, markThreadRead, deleteDirectMessage, deleteManyDirectMessages } from '../actions';
 
 const ROLE_LABEL: Record<string, string> = { admin: 'Admin', coach: 'HLV', member: 'Thành viên' };
 
@@ -28,6 +28,8 @@ export default function ThreadClient({
   const [compressing, setCompressing] = useState(false);
   const [pending, start] = useTransition();
   const [error, setError] = useState('');
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -53,6 +55,12 @@ export default function ThreadClient({
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'direct_messages' }, (payload) => {
         const row = payload.old as { id: string };
         setMessages((cur) => cur.filter((m) => m.id !== row.id));
+        setSelected((cur) => {
+          if (!cur.has(row.id)) return cur;
+          const next = new Set(cur);
+          next.delete(row.id);
+          return next;
+        });
       })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
@@ -101,24 +109,76 @@ export default function ThreadClient({
       try { await deleteDirectMessage(id, other.id); } catch (e: any) { alert(e.message); }
     });
 
+  function toggleSelectMode() {
+    setSelectMode((v) => !v);
+    setSelected(new Set());
+  }
+
+  function toggleSelected(id: string) {
+    setSelected((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
+
+  const deleteSelected = () =>
+    start(async () => {
+      if (!selected.size) return;
+      if (!confirm(`Xóa ${selected.size} tin nhắn đã chọn? Không thể hoàn tác.`)) return;
+      try {
+        await deleteManyDirectMessages(Array.from(selected), other.id);
+        setSelected(new Set());
+        setSelectMode(false);
+      } catch (e: any) {
+        setError(e.message || 'Có lỗi xảy ra.');
+      }
+    });
+
   return (
     <div className="flex flex-col gap-3 h-[calc(100vh-180px)] min-h-[420px]">
       <div className="flex items-center gap-2">
         <div className="w-9 h-9 rounded-full bg-black/5 flex items-center justify-center font-extrabold text-ink/40 flex-none">
           {other.display_name?.[0] || '?'}
         </div>
-        <div>
+        <div className="flex-1 min-w-0">
           <h1 className="font-extrabold text-sm leading-tight">{other.display_name || 'Thành viên'}</h1>
           <span className="text-xs text-ink/40">{other.role ? ROLE_LABEL[other.role] || other.role : ''}</span>
         </div>
+        <button type="button" className="btn btn-sm flex-none" onClick={toggleSelectMode}>
+          {selectMode ? 'Hủy chọn' : 'Chọn nhiều'}
+        </button>
       </div>
+
+      {selectMode && (
+        <div className="flex items-center justify-between gap-2 bg-black/5 rounded-xl px-3 py-2 text-xs">
+          <span>Đã chọn {selected.size} tin nhắn</span>
+          <button
+            type="button"
+            className="btn btn-danger btn-sm"
+            disabled={pending || !selected.size}
+            onClick={deleteSelected}
+          >
+            Xóa đã chọn ({selected.size})
+          </button>
+        </div>
+      )}
 
       <div className="card flex-1 overflow-y-auto flex flex-col gap-2">
         {messages.length ? (
           messages.map((m) => {
             const mine = m.sender_id === myUserId;
+            const isChecked = selected.has(m.id);
             return (
-              <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+              <div key={m.id} className={`flex items-start gap-2 ${mine ? 'justify-end' : 'justify-start'}`}>
+                {selectMode && mine && (
+                  <input
+                    type="checkbox"
+                    className="mt-3"
+                    checked={isChecked}
+                    onChange={() => toggleSelected(m.id)}
+                  />
+                )}
                 <div className={`group max-w-[75%] flex flex-col gap-1 ${mine ? 'items-end' : 'items-start'}`}>
                   <div className={`rounded-2xl px-3 py-2 text-sm ${mine ? 'bg-navy text-white' : 'bg-black/5 text-ink'}`}>
                     {m.image_url && (
@@ -129,7 +189,7 @@ export default function ThreadClient({
                   </div>
                   <div className="flex items-center gap-2 text-[11px] text-ink/40">
                     <span>{fmtTime(m.created_at)}</span>
-                    {mine && (
+                    {mine && !selectMode && (
                       <button
                         className="opacity-0 group-hover:opacity-100 text-danger font-semibold transition"
                         disabled={pending}
@@ -140,6 +200,14 @@ export default function ThreadClient({
                     )}
                   </div>
                 </div>
+                {selectMode && !mine && (
+                  <input
+                    type="checkbox"
+                    className="mt-3"
+                    checked={isChecked}
+                    onChange={() => toggleSelected(m.id)}
+                  />
+                )}
               </div>
             );
           })

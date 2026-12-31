@@ -72,5 +72,4 @@ export async function updateMyMemberInfo(formData: FormData) {
 
   revalidatePath('/tai-khoan');
   revalidatePath('/thanh-vien');
-  revalidatePath('/ho-so');
 }

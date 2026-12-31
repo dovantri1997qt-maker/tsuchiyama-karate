@@ -33,7 +33,7 @@ export default async function TopNav() {
         <nav className="flex items-center gap-1 flex-wrap text-sm font-semibold">
           <Link href="/" className="px-3 py-2 rounded-full hover:bg-white/10">Trang chủ</Link>
           <Link href="/gioi-thieu" className="px-3 py-2 rounded-full hover:bg-white/10">Giới thiệu</Link>
-          <Link href="/ho-so" className="px-3 py-2 rounded-full hover:bg-white/10">Hồ sơ</Link>
+          <Link href="/thanh-vien" className="px-3 py-2 rounded-full hover:bg-white/10">Hồ sơ thành viên</Link>
           <Link href="/lich-tap" className="px-3 py-2 rounded-full hover:bg-white/10">Lịch tập</Link>
           <Link href="/hoat-dong" className="px-3 py-2 rounded-full hover:bg-white/10">Hoạt động</Link>
           <Link href="/newsfeed" className="px-3 py-2 rounded-full hover:bg-white/10">Bảng tin</Link>
@@ -41,7 +41,6 @@ export default async function TopNav() {
           {session && (
             <>
               <Link href="/chat" className="px-3 py-2 rounded-full hover:bg-white/10">💬 Chat</Link>
-              <Link href="/thanh-vien" className="px-3 py-2 rounded-full hover:bg-white/10">Thành viên</Link>
               <Link href="/sinh-nhat" className="px-3 py-2 rounded-full hover:bg-white/10">Sinh nhật</Link>
               <Link href="/quy" className="px-3 py-2 rounded-full hover:bg-white/10">Quỹ</Link>
               <Link href="/tai-khoan" className="px-3 py-2 rounded-full hover:bg-white/10 flex items-center">

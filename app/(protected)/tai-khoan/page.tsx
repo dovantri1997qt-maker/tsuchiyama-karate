@@ -72,7 +72,7 @@ export default async function TaiKhoanPage() {
             <Link href="/hoat-dong" className="btn btn-sm">Hoạt động</Link>
             <Link href="/quan-tri/dang-ky" className="btn btn-sm">Đăng ký mới</Link>
             <Link href="/quy" className="btn btn-sm">Quỹ</Link>
-            <Link href="/thanh-vien" className="btn btn-sm">Thành viên</Link>
+            <Link href="/thanh-vien" className="btn btn-sm">Hồ sơ thành viên</Link>
           </div>
         </section>
       )}

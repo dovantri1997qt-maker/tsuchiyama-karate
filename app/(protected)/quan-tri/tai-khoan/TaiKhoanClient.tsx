@@ -9,8 +9,8 @@ import OnlineBadge from '@/components/OnlineBadge';
 const ROLE_LABEL: Record<UserRole, string> = { admin: 'Admin', coach: 'HLV (coach)', member: 'Thành viên' };
 
 const PATH_LABEL: Record<string, string> = {
-  '/': 'Trang chủ', '/gioi-thieu': 'Giới thiệu', '/ho-so': 'Hồ sơ', '/lich-tap': 'Lịch tập',
-  '/hoat-dong': 'Hoạt động', '/tai-lieu': 'Tài liệu & Bài quyền', '/chat': 'Chat', '/thanh-vien': 'Thành viên',
+  '/': 'Trang chủ', '/gioi-thieu': 'Giới thiệu', '/lich-tap': 'Lịch tập',
+  '/hoat-dong': 'Hoạt động', '/tai-lieu': 'Tài liệu & Bài quyền', '/chat': 'Chat', '/thanh-vien': 'Hồ sơ thành viên',
   '/sinh-nhat': 'Sinh nhật', '/quy': 'Quỹ', '/tai-khoan': 'Tài khoản', '/dang-nhap': 'Đăng nhập',
 };
 function pathLabel(path: string | null): string {

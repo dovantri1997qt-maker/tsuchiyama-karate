@@ -17,7 +17,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/hoat-dong`, changeFrequency: 'daily', priority: 0.8 },
     { url: `${SITE_URL}/lich-tap`, changeFrequency: 'monthly', priority: 0.6 },
     { url: `${SITE_URL}/tai-lieu`, changeFrequency: 'monthly', priority: 0.6 },
-    // Lưu ý: không đưa /ho-so vào sitemap vì trang đó hiển thị thông tin cá nhân của từng thành viên.
+    // Lưu ý: không đưa /thanh-vien vào sitemap vì trang đó hiển thị thông tin cá nhân của từng thành viên.
   ];
 
   const postPages: MetadataRoute.Sitemap = (posts || []).map((p) => ({

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { isStaff, getSessionProfile } from '@/lib/auth';
+import { isStaff, isAdmin, getSessionProfile } from '@/lib/auth';
 import type { Post, Comment } from '@/lib/types';
 import type { Metadata } from 'next';
 import ActivityPost from '../ActivityPost';
@@ -29,12 +29,19 @@ export default async function ActivityDetailPage({ params }: { params: { id: str
   if (!post) notFound();
 
   const session = await getSessionProfile();
-  const staff = isStaff(session?.profile.role);
+  // Xoá bài: chỉ admin. Xoá bình luận: admin hoặc HLV (không đổi).
+  const canDeletePost = isAdmin(session?.profile.role);
+  const canModerateComments = isStaff(session?.profile.role);
 
   return (
     <div className="flex flex-col gap-4">
       <Link href="/hoat-dong" className="text-sm font-semibold text-navy hover:underline w-fit">← Tất cả hoạt động</Link>
-      <ActivityPost post={post as Post} comments={(comments as Comment[]) || []} canModerate={staff} />
+      <ActivityPost
+        post={post as Post}
+        comments={(comments as Comment[]) || []}
+        canDeletePost={canDeletePost}
+        canModerateComments={canModerateComments}
+      />
     </div>
   );
 }

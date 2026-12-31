@@ -9,8 +9,8 @@ import { deletePost } from '../actions-posts';
 
 /** Trang chi tiết 1 bài hoạt động: toàn bộ nội dung (nhiều đoạn văn/ảnh) + bình luận. */
 export default function ActivityPost({
-  post, comments, canModerate,
-}: { post: Post; comments: Comment[]; canModerate: boolean }) {
+  post, comments, canDeletePost, canModerateComments,
+}: { post: Post; comments: Comment[]; canDeletePost: boolean; canModerateComments: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState('');
@@ -23,7 +23,7 @@ export default function ActivityPost({
             {post.title && <h1 className="text-xl font-extrabold">{post.title}</h1>}
             <div className="text-xs text-ink/40 mt-1">{fmtDateVN(post.created_at.slice(0, 10))}</div>
           </div>
-          {canModerate && (
+          {canDeletePost && (
             <button
               className="btn btn-sm btn-danger flex-none"
               disabled={pending}
@@ -74,7 +74,7 @@ export default function ActivityPost({
                 <span className="text-ink/40 text-xs ml-2">{fmtDateVN(c.created_at.slice(0, 10))}</span>
                 <p className="text-ink/80 mt-0.5 whitespace-pre-wrap">{c.content}</p>
               </div>
-              {canModerate && (
+              {canModerateComments && (
                 <button
                   className="text-xs text-danger font-semibold flex-none"
                   disabled={pending}

@@ -15,3 +15,7 @@ export async function getSessionProfile(): Promise<{ userId: string; profile: Pr
 export function isStaff(role: string | undefined): boolean {
   return role === 'admin' || role === 'coach';
 }
+
+export function isAdmin(role: string | undefined): boolean {
+  return role === 'admin';
+}

@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getSessionProfile, isStaff } from '@/lib/auth';
+import { getSessionProfile, isStaff, isAdmin } from '@/lib/auth';
 import type { RegistrationLead } from '@/lib/types';
 import DangKyClient from './DangKyClient';
 
@@ -13,5 +13,6 @@ export default async function DangKyPage() {
   const admin = createAdminClient();
   const { data } = await admin.from('registrations').select('*').order('created_at', { ascending: false });
 
-  return <DangKyClient leads={(data as RegistrationLead[]) || []} />;
+  // HLV chỉ xem danh sách; chỉ admin mới xoá được.
+  return <DangKyClient leads={(data as RegistrationLead[]) || []} canDelete={isAdmin(session.profile.role)} />;
 }

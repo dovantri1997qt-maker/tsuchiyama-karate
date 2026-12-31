@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useFormState, useFormStatus } from 'react-dom';
 import { signIn } from './actions';
 
@@ -27,6 +28,9 @@ export default function LoginForm() {
       </label>
       {state?.error && <p className="text-sm text-danger font-semibold">{state.error}</p>}
       <SubmitButton />
+      <p className="text-xs text-center -mt-1">
+        <Link href="/quen-mat-khau" className="text-navy underline">Quên mật khẩu?</Link>
+      </p>
       <p className="text-xs text-ink/50 text-center">
         Chưa có tài khoản? Liên hệ admin của võ đường để được cấp tài khoản.
       </p>

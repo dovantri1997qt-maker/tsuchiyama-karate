@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
-import { getSessionProfile, isStaff } from '@/lib/auth';
+import { getSessionProfile, isStaff, isAdmin } from '@/lib/auth';
 
 export default async function TopNav() {
   const supabase = createClient();
@@ -10,6 +10,7 @@ export default async function TopNav() {
   ]);
   const brand: { logo_url?: string | null; name?: string; tagline?: string } = brandRow?.value || {};
   const staff = isStaff(session?.profile.role);
+  const admin = isAdmin(session?.profile.role);
 
   return (
     <header className="bg-navy text-white no-print">
@@ -39,7 +40,8 @@ export default async function TopNav() {
               <Link href="/thanh-vien" className="px-3 py-2 rounded-full hover:bg-white/10">Thành viên</Link>
               <Link href="/sinh-nhat" className="px-3 py-2 rounded-full hover:bg-white/10">Sinh nhật</Link>
               <Link href="/quy" className="px-3 py-2 rounded-full hover:bg-white/10">Quỹ</Link>
-              {staff && <Link href="/quan-tri/tai-khoan" className="px-3 py-2 rounded-full hover:bg-white/10">Quản trị</Link>}
+              <Link href="/tai-khoan" className="px-3 py-2 rounded-full hover:bg-white/10">Tài khoản</Link>
+              {admin && <Link href="/quan-tri/tai-khoan" className="px-3 py-2 rounded-full hover:bg-white/10">Quản trị</Link>}
               {staff && <Link href="/quan-tri/dang-ky" className="px-3 py-2 rounded-full hover:bg-white/10">Đăng ký mới</Link>}
             </>
           )}

@@ -10,7 +10,7 @@ function fmtDate(s: string | null) {
   return Number.isNaN(d.getTime()) ? s : d.toLocaleDateString('vi-VN');
 }
 
-export default function DangKyClient({ leads }: { leads: RegistrationLead[] }) {
+export default function DangKyClient({ leads, canDelete }: { leads: RegistrationLead[]; canDelete: boolean }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState('');
 
@@ -43,7 +43,7 @@ export default function DangKyClient({ leads }: { leads: RegistrationLead[] }) {
                 <th className="py-2 pr-3">Điện thoại</th>
                 <th className="py-2 pr-3">Email</th>
                 <th className="py-2 pr-3">Facebook</th>
-                <th className="py-2 pr-3"></th>
+                {canDelete && <th className="py-2 pr-3"></th>}
               </tr>
             </thead>
             <tbody>
@@ -57,9 +57,11 @@ export default function DangKyClient({ leads }: { leads: RegistrationLead[] }) {
                   <td className="py-2 pr-3">
                     {l.facebook ? <a className="text-navy underline" href={l.facebook} target="_blank" rel="noopener noreferrer">Xem trang</a> : '—'}
                   </td>
-                  <td className="py-2 pr-3">
-                    <button className="btn btn-sm btn-danger" disabled={pending} onClick={() => remove(l.id)}>Xoá</button>
-                  </td>
+                  {canDelete && (
+                    <td className="py-2 pr-3">
+                      <button className="btn btn-sm btn-danger" disabled={pending} onClick={() => remove(l.id)}>Xoá</button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

@@ -1,7 +1,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
-import { getSessionProfile, isStaff } from '@/lib/auth';
+import { getSessionProfile, isAdmin } from '@/lib/auth';
 import type { DuesPriceType, DueSymbol } from '@/lib/types';
 import { revalidatePath } from 'next/cache';
 
@@ -11,9 +11,10 @@ const DEFAULT_SYMBOLS: DueSymbol[] = [
   { code: 'X', label: 'Chưa đóng', counts: false },
 ];
 
+// Chỉ admin được sửa Quỹ — HLV chỉ xem (theo yêu cầu hạn chế quyền quỹ của HLV).
 async function requireStaff() {
   const session = await getSessionProfile();
-  if (!session || !isStaff(session.profile.role)) throw new Error('Bạn không có quyền thực hiện thao tác này.');
+  if (!session || !isAdmin(session.profile.role)) throw new Error('Chỉ admin mới có quyền chỉnh sửa Quỹ.');
 }
 
 /**

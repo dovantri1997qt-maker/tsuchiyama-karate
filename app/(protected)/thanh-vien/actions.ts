@@ -2,12 +2,13 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getSessionProfile, isStaff } from '@/lib/auth';
+import { getSessionProfile, isAdmin } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 
+// Chỉ admin được sửa danh sách thành viên (HLV chỉ xem).
 async function requireStaff() {
   const session = await getSessionProfile();
-  if (!session || !isStaff(session.profile.role)) throw new Error('Bạn không có quyền thực hiện thao tác này.');
+  if (!session || !isAdmin(session.profile.role)) throw new Error('Chỉ admin mới có quyền chỉnh sửa Thành viên.');
   return session;
 }
 

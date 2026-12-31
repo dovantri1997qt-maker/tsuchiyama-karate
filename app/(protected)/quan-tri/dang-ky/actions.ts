@@ -1,16 +1,17 @@
 'use server';
 
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getSessionProfile, isStaff } from '@/lib/auth';
+import { getSessionProfile, isAdmin } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 
-async function requireStaff() {
+// HLV chỉ được xem danh sách đăng ký mới — chỉ admin mới được xoá.
+async function requireAdmin() {
   const session = await getSessionProfile();
-  if (!session || !isStaff(session.profile.role)) throw new Error('Không có quyền truy cập.');
+  if (!session || !isAdmin(session.profile.role)) throw new Error('Chỉ admin mới có quyền xoá đăng ký.');
 }
 
 export async function deleteRegistration(id: string) {
-  await requireStaff();
+  await requireAdmin();
   const admin = createAdminClient();
   const { error } = await admin.from('registrations').delete().eq('id', id);
   if (error) throw new Error(error.message);

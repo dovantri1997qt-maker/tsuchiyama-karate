@@ -132,3 +132,11 @@ export const BELT_COLOR: Record<string, string> = {
 };
 
 export const STATUSES = ['Đang tập', 'Tạm nghỉ', 'Về VN', 'Đã nghỉ'] as const;
+
+export type ChatMessage = {
+  id: string;
+  sender_id: string;
+  sender_name: string;
+  content: string;
+  created_at: string;
+};

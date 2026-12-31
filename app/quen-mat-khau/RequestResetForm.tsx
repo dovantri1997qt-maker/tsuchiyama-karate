@@ -33,13 +33,13 @@ export default function RequestResetForm() {
       <form action={confirmAction} className="card max-w-sm mx-auto mt-10 flex flex-col gap-3">
         <h1 className="text-lg font-extrabold text-center mb-1">Nhập mã xác nhận</h1>
         <p className="text-sm text-ink/60 text-center -mt-1">
-          Mình đã gửi một email chứa <b>mã gồm 6 số</b> tới <b>{requestState.email}</b>. Mở hộp thư (kể cả mục spam),
+          Mình đã gửi một email chứa <b>mã xác nhận</b> tới <b>{requestState.email}</b>. Mở hộp thư (kể cả mục spam),
           lấy mã đó rồi điền vào bên dưới cùng mật khẩu mới.
         </p>
         <input type="hidden" name="email" value={requestState.email} />
         <label className="field">
-          Mã xác nhận (6 số)
-          <input name="token" type="text" inputMode="numeric" maxLength={6} required autoComplete="one-time-code" />
+          Mã xác nhận
+          <input name="token" type="text" inputMode="numeric" maxLength={12} required autoComplete="one-time-code" />
         </label>
         <label className="field">
           Mật khẩu mới
@@ -65,7 +65,7 @@ export default function RequestResetForm() {
     <form action={requestAction} className="card max-w-sm mx-auto mt-10 flex flex-col gap-3">
       <h1 className="text-lg font-extrabold text-center mb-1">Quên mật khẩu</h1>
       <p className="text-sm text-ink/60 text-center -mt-1">
-        Nhập email đăng nhập của bạn, hệ thống sẽ gửi một mã xác nhận gồm 6 số để đặt lại mật khẩu.
+        Nhập email đăng nhập của bạn, hệ thống sẽ gửi một mã xác nhận để đặt lại mật khẩu.
       </p>
       <label className="field">
         Email

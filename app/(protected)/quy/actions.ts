@@ -108,3 +108,27 @@ export async function deleteMoney(table: 'expenses' | 'income', id: string) {
   if (error) throw new Error(error.message);
   revalidatePath('/quy');
 }
+
+/** Sửa một khoản chi/thu đã nhập (nội dung, ngày, người, số tiền, ghi chú). Chỉ admin được sửa. */
+export async function updateMoney(
+  table: 'expenses' | 'income',
+  id: string,
+  data: { content: string; person: string; happened_on: string; amount: number; note: string }
+) {
+  await requireStaff();
+  const content = String(data.content || '').trim();
+  if (!content) throw new Error('Vui lòng nhập nội dung.');
+  const happened_on = String(data.happened_on || '').trim();
+  if (!happened_on) throw new Error('Vui lòng nhập ngày.');
+
+  const supabase = createClient();
+  const { error } = await supabase.from(table).update({
+    content,
+    person: String(data.person || '').trim() || null,
+    happened_on,
+    amount: Number(data.amount) || 0,
+    note: String(data.note || '').trim() || null,
+  }).eq('id', id);
+  if (error) throw new Error(error.message);
+  revalidatePath('/quy');
+}

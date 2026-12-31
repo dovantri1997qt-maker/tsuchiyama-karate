@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from 'react';
 import type { Member, Due, MoneyEntry, DuesPriceType, DueSymbol } from '@/lib/types';
 import { fmtYen, fmtDateVN } from '@/lib/format';
-import { cycleDue, addMoney, deleteMoney, saveDuesPriceTypes, saveDueSymbols } from './actions';
+import { cycleDue, addMoney, updateMoney, deleteMoney, saveDuesPriceTypes, saveDueSymbols } from './actions';
 
 export default function QuyClient({
   members, dues, expenses, income, years, duesPriceTypes, dueSymbols, canEdit,
@@ -246,6 +246,7 @@ function MoneySection({
 }) {
   const label = table === 'expenses' ? 'khoản chi' : 'khoản thu khác';
   const total = rows.reduce((s, r) => s + Number(r.amount), 0);
+  const [editingId, setEditingId] = useState<string | null>(null);
   return (
     <div className="flex flex-col gap-3">
       {canEdit && (
@@ -301,21 +302,83 @@ function MoneySection({
           <table>
             <thead><tr><th>Ngày</th><th>Nội dung</th><th>Người</th><th>Số tiền</th><th>Ghi chú</th>{canEdit && <th className="no-print"></th>}</tr></thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <td>{fmtDateVN(r.happened_on)}</td>
-                  <td>{r.content}</td>
-                  <td>{r.person || '—'}</td>
-                  <td>{fmtYen(r.amount)}</td>
-                  <td>{r.note || '—'}</td>
-                  {canEdit && <td className="no-print"><button className="btn btn-sm btn-danger" disabled={pending} onClick={() => act(async () => { if (confirm('Xoá dòng này?')) await deleteMoney(table, r.id); })}>Xoá</button></td>}
-                </tr>
-              ))}
+              {rows.map((r) =>
+                canEdit && editingId === r.id ? (
+                  <EditMoneyRow
+                    key={r.id}
+                    row={r}
+                    table={table}
+                    pending={pending}
+                    act={act}
+                    onDone={() => setEditingId(null)}
+                  />
+                ) : (
+                  <tr key={r.id}>
+                    <td>{fmtDateVN(r.happened_on)}</td>
+                    <td>{r.content}</td>
+                    <td>{r.person || '—'}</td>
+                    <td>{fmtYen(r.amount)}</td>
+                    <td>{r.note || '—'}</td>
+                    {canEdit && (
+                      <td className="no-print">
+                        <div className="flex gap-1">
+                          <button className="btn btn-sm" disabled={pending} onClick={() => setEditingId(r.id)}>Sửa</button>
+                          <button className="btn btn-sm btn-danger" disabled={pending} onClick={() => act(async () => { if (confirm('Xoá dòng này?')) await deleteMoney(table, r.id); })}>Xoá</button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                )
+              )}
               {!rows.length && <tr><td colSpan={canEdit ? 6 : 5} className="text-center text-ink/50 py-6">Chưa có dữ liệu.</td></tr>}
             </tbody>
           </table>
         </div>
       </div>
     </div>
+  );
+}
+
+const CELL_INPUT = 'w-full rounded-lg border border-black/15 px-2 py-1 text-sm';
+
+function EditMoneyRow({
+  row, table, pending, act, onDone,
+}: {
+  row: MoneyEntry; table: 'expenses' | 'income'; pending: boolean;
+  act: (fn: () => Promise<any>) => void; onDone: () => void;
+}) {
+  const [content, setContent] = useState(row.content);
+  const [person, setPerson] = useState(row.person || '');
+  const [happenedOn, setHappenedOn] = useState(row.happened_on || '');
+  const [amount, setAmount] = useState(String(row.amount));
+  const [note, setNote] = useState(row.note || '');
+
+  function save() {
+    act(async () => {
+      await updateMoney(table, row.id, { content, person, happened_on: happenedOn, amount: Number(amount) || 0, note });
+      onDone();
+    });
+  }
+
+  return (
+    <tr className="bg-black/[0.03]">
+      <td><input type="date" className={CELL_INPUT} value={happenedOn} onChange={(e) => setHappenedOn(e.target.value)} required /></td>
+      <td><input className={CELL_INPUT} value={content} onChange={(e) => setContent(e.target.value)} required /></td>
+      <td><input className={CELL_INPUT} value={person} onChange={(e) => setPerson(e.target.value)} /></td>
+      <td><input type="number" className={CELL_INPUT} value={amount} onChange={(e) => setAmount(e.target.value)} required /></td>
+      <td><input className={CELL_INPUT} value={note} onChange={(e) => setNote(e.target.value)} /></td>
+      <td className="no-print">
+        <div className="flex gap-1">
+          <button
+            className="btn btn-sm btn-primary"
+            disabled={pending || !content.trim() || !happenedOn}
+            onClick={save}
+          >
+            Lưu
+          </button>
+          <button className="btn btn-sm" disabled={pending} onClick={onDone}>Huỷ</button>
+        </div>
+      </td>
+    </tr>
   );
 }

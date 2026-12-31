@@ -180,3 +180,21 @@ export type NewsfeedComment = {
   content: string;
   created_at: string;
 };
+
+/** Hồ sơ công khai tối thiểu (view profiles_public) — dùng để chọn người nhắn tin, không có email. */
+export type PublicProfile = {
+  id: string;
+  display_name: string | null;
+  role: string | null;
+};
+
+/** 1 tin nhắn riêng (1-1) giữa 2 tài khoản. */
+export type DirectMessage = {
+  id: string;
+  sender_id: string;
+  recipient_id: string;
+  content: string;
+  image_url: string | null;
+  created_at: string;
+  read_at: string | null;
+};

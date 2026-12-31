@@ -126,7 +126,9 @@ export default function MembersClient({
         </div>
       )}
 
-      {editing !== undefined && <MemberModal member={editing} priceTypes={priceTypes} onClose={() => setEditing(undefined)} />}
+      {editing !== undefined && (
+        <MemberModal member={editing} priceTypes={priceTypes} canEdit={canEdit} onClose={() => setEditing(undefined)} />
+      )}
     </div>
   );
 }

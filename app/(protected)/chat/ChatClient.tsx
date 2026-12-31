@@ -3,12 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { ChatMessage, OnlineAccount } from '@/lib/types';
-import { getOnlineAccounts } from '@/app/actions-presence';
 import { compressImage } from '@/lib/imageCompress';
 import { updateMyDisplayName, uploadChatImage } from './actions';
-
-const ONLINE_POLL_MS = 20_000;
-const ROLE_LABEL: Record<string, string> = { admin: 'Admin', coach: 'HLV', member: 'Thành viên' };
+import OnlineBadge from '@/components/OnlineBadge';
 
 function fmtTime(s: string) {
   const d = new Date(s);
@@ -35,8 +32,6 @@ export default function ChatClient({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [online, setOnline] = useState(true);
-  const [onlineAccounts, setOnlineAccounts] = useState<OnlineAccount[]>(initialOnlineAccounts);
-  const [showOnlineList, setShowOnlineList] = useState(false);
 
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -92,16 +87,6 @@ export default function ChatClient({
   useEffect(() => {
     if (!searchResults) bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, searchResults]);
-
-  // Danh sách "đang online" không có realtime riêng — cứ vài giây hỏi lại 1 lần.
-  useEffect(() => {
-    let stopped = false;
-    function poll() {
-      getOnlineAccounts().then((list) => { if (!stopped) setOnlineAccounts(list); }).catch(() => {});
-    }
-    const id = setInterval(poll, ONLINE_POLL_MS);
-    return () => { stopped = true; clearInterval(id); };
-  }, []);
 
   function pickImage(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
@@ -330,30 +315,7 @@ export default function ChatClient({
           </button>
         </div>
         <div className="flex items-center gap-1.5 flex-wrap">
-          <div className="relative">
-            <button
-              type="button"
-              className="badge badge-good"
-              onClick={() => setShowOnlineList((v) => !v)}
-              title="Xem danh sách đang online"
-            >
-              🟢 {onlineAccounts.length} đang online
-            </button>
-            {showOnlineList && (
-              <div className="absolute z-10 top-full left-0 mt-1 w-56 max-h-64 overflow-y-auto bg-white border border-black/10 rounded-xl shadow-lg p-2 flex flex-col gap-1">
-                {onlineAccounts.length ? (
-                  onlineAccounts.map((a) => (
-                    <div key={a.user_id} className="flex items-center justify-between gap-2 text-xs px-1.5 py-1 rounded-lg hover:bg-black/5">
-                      <span className="font-semibold">{a.display_name || 'Thành viên'}</span>
-                      <span className="text-ink/40">{a.role ? ROLE_LABEL[a.role] || a.role : ''}</span>
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-xs text-ink/50 px-1.5 py-1">Không có ai khác đang online.</p>
-                )}
-              </div>
-            )}
-          </div>
+          <OnlineBadge initialOnlineAccounts={initialOnlineAccounts} />
           <span className={`badge ${online ? 'badge-info' : 'badge-muted'}`}>
             {online ? '● Đang kết nối' : '○ Đang kết nối lại…'}
           </span>

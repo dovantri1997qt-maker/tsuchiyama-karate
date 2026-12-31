@@ -2,11 +2,21 @@
 
 import { useRef, useState, useTransition } from 'react';
 import { BELTS, STATUSES, type Member, type DuesPriceType } from '@/lib/types';
+import { fmtDateVN } from '@/lib/format';
 import { saveMember, deleteMember } from './actions';
 
+function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div>
+      <div className="text-[11px] text-ink/40 font-semibold">{label}</div>
+      <div className="text-sm">{value || '—'}</div>
+    </div>
+  );
+}
+
 export default function MemberModal({
-  member, priceTypes, onClose,
-}: { member: Member | Partial<Member> | null; priceTypes: DuesPriceType[]; onClose: () => void }) {
+  member, priceTypes, canEdit, onClose,
+}: { member: Member | Partial<Member> | null; priceTypes: DuesPriceType[]; canEdit: boolean; onClose: () => void }) {
   const isNew = !member?.id;
   const ref = useRef<HTMLFormElement>(null);
   const [pending, start] = useTransition();
@@ -14,6 +24,50 @@ export default function MemberModal({
   const [preview, setPreview] = useState<string | null>(member?.photo_url || null);
 
   if (member === null) return null;
+
+  // Không có quyền chỉnh sửa (thành viên thường): chỉ xem thông tin, không có ô nhập/nút lưu/xoá.
+  if (!canEdit) {
+    const m = member as Member;
+    return (
+      <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4 no-print" onClick={onClose}>
+        <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center justify-between px-5 py-4 border-b">
+            <h3 className="font-extrabold">Hồ sơ thành viên</h3>
+            <button className="btn btn-sm" onClick={onClose}>✕</button>
+          </div>
+          <div className="p-5 flex flex-col gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-16 h-16 rounded-xl bg-black/5 flex items-center justify-center overflow-hidden flex-none font-extrabold text-xl text-ink/40">
+                {m.photo_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={m.photo_url} alt="" className="w-full h-full object-cover" />
+                ) : (m.name?.[0] || '?')}
+              </div>
+              <div>
+                <div className="font-extrabold">{m.name}</div>
+                <div className="text-xs text-ink/40">#{m.code} · {m.status}</div>
+              </div>
+            </div>
+            <div className="grid sm:grid-cols-2 gap-x-4 gap-y-3">
+              <InfoRow label="Ngày sinh" value={fmtDateVN(m.dob)} />
+              <InfoRow label="Giới tính" value={m.gender} />
+              <InfoRow label="Phụ huynh" value={m.parent} />
+              <InfoRow label="Số điện thoại" value={m.phone} />
+              <InfoRow label="Facebook" value={m.facebook} />
+              <InfoRow label="Cấp đai" value={m.belt} />
+              <InfoRow label="Ngày vào" value={fmtDateVN(m.join_date)} />
+              {m.leave_date && <InfoRow label="Ngày nghỉ" value={fmtDateVN(m.leave_date)} />}
+            </div>
+            {m.note && <InfoRow label="Ghi chú" value={<span className="whitespace-pre-wrap">{m.note}</span>} />}
+            {m.achievements && <InfoRow label="Thành tích đạt được" value={<span className="whitespace-pre-wrap">{m.achievements}</span>} />}
+            <div className="flex justify-end pt-2">
+              <button className="btn" onClick={onClose}>Đóng</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4 no-print" onClick={onClose}>

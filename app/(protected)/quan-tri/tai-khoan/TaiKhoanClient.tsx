@@ -2,8 +2,9 @@
 
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import type { Member, Profile, Presence, UserRole } from '@/lib/types';
+import type { Member, Profile, Presence, UserRole, OnlineAccount } from '@/lib/types';
 import { createAccount, updateAccountRole, resetPassword, deleteAccount } from './actions';
+import OnlineBadge from '@/components/OnlineBadge';
 
 const ROLE_LABEL: Record<UserRole, string> = { admin: 'Admin', coach: 'HLV (coach)', member: 'Thành viên' };
 
@@ -24,7 +25,9 @@ function timeAgoVN(iso: string): string {
   return `${Math.round(diffSec / 3600)} giờ trước`;
 }
 
-export default function TaiKhoanClient({ profiles, members, presence }: { profiles: Profile[]; members: Member[]; presence: Presence[] }) {
+export default function TaiKhoanClient({
+  profiles, members, presence, initialOnlineAccounts,
+}: { profiles: Profile[]; members: Member[]; presence: Presence[]; initialOnlineAccounts: OnlineAccount[] }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState('');
   const router = useRouter();
@@ -59,7 +62,10 @@ export default function TaiKhoanClient({ profiles, members, presence }: { profil
 
       <div className="card flex flex-col gap-2">
         <div className="flex items-center justify-between flex-wrap gap-2">
-          <h2 className="font-bold text-sm">🟢 Đang hoạt động (2 phút gần nhất)</h2>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h2 className="font-bold text-sm">🟢 Đang hoạt động (2 phút gần nhất)</h2>
+            <OnlineBadge initialOnlineAccounts={initialOnlineAccounts} />
+          </div>
           <span className="text-xs text-ink/50">
             {onlineAccounts.length} tài khoản · {anonCount} khách ẩn danh đang xem trang
           </span>

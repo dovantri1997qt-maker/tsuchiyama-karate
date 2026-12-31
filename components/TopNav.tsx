@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { getSessionProfile, isStaff, isAdmin } from '@/lib/auth';
+import { getUnreadDmCount } from '@/app/(protected)/tin-nhan/actions';
+import DmUnreadBadge from './DmUnreadBadge';
 
 export default async function TopNav() {
   const supabase = createClient();
@@ -11,6 +13,7 @@ export default async function TopNav() {
   const brand: { logo_url?: string | null; name?: string; tagline?: string } = brandRow?.value || {};
   const staff = isStaff(session?.profile.role);
   const admin = isAdmin(session?.profile.role);
+  const unreadDm = session ? await getUnreadDmCount() : 0;
 
   return (
     <header className="bg-navy text-white no-print">
@@ -38,6 +41,10 @@ export default async function TopNav() {
           {session && (
             <>
               <Link href="/chat" className="px-3 py-2 rounded-full hover:bg-white/10">💬 Chat</Link>
+              <Link href="/tin-nhan" className="px-3 py-2 rounded-full hover:bg-white/10 flex items-center">
+                ✉️ Tin nhắn
+                <DmUnreadBadge initialCount={unreadDm} />
+              </Link>
               <Link href="/thanh-vien" className="px-3 py-2 rounded-full hover:bg-white/10">Thành viên</Link>
               <Link href="/sinh-nhat" className="px-3 py-2 rounded-full hover:bg-white/10">Sinh nhật</Link>
               <Link href="/quy" className="px-3 py-2 rounded-full hover:bg-white/10">Quỹ</Link>

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { NewsfeedPost } from '@/lib/types';
 import { fmtDateVN } from '@/lib/format';
 import LikeButton from './LikeButton';
-import CopyLinkButton from './CopyLinkButton';
+import CopyLinkButton from '@/components/CopyLinkButton';
 
 export default function NewsfeedCard({
   post, commentCount, initialLikeCount, initiallyLiked, canInteract,
@@ -13,7 +13,7 @@ export default function NewsfeedCard({
   initiallyLiked: boolean;
   canInteract: boolean;
 }) {
-  const excerpt = post.content ? (post.content.length > 160 ? post.content.slice(0, 160) + '…' : post.content) : null;
+  const excerpt = post.body ? (post.body.length > 160 ? post.body.slice(0, 160) + '…' : post.body) : null;
 
   return (
     <Link href={`/newsfeed/${post.id}`} className="card flex gap-4 hover:-translate-y-0.5 transition">

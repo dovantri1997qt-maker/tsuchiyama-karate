@@ -8,8 +8,8 @@ import type { Metadata } from 'next';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Newsfeed',
-  description: 'Newsfeed — nơi mọi thành viên chia sẻ hình ảnh, khoảnh khắc của câu lạc bộ Tsuchiyama Karate.',
+  title: 'Bảng tin',
+  description: 'Bảng tin — nơi mọi thành viên chia sẻ hình ảnh, khoảnh khắc của câu lạc bộ Tsuchiyama Karate.',
 };
 
 export default async function NewsfeedPage() {
@@ -37,7 +37,7 @@ export default async function NewsfeedPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-xl sm:text-2xl font-extrabold">Newsfeed</h1>
+        <h1 className="text-xl sm:text-2xl font-extrabold">Bảng tin</h1>
         <p className="text-ink/60 text-sm mt-1">
           Mọi tài khoản đã đăng nhập đều có thể đăng bài, bình luận và thả tim. Khách chưa đăng nhập xem được bài
           viết và có thể copy link để chia sẻ, nhưng không đăng/bình luận/thích được.
@@ -47,7 +47,7 @@ export default async function NewsfeedPage() {
       {session ? (
         <NewFeedPostForm />
       ) : (
-        <div className="card text-sm text-ink/60">Đăng nhập để đăng bài, bình luận và thả tim trên Newsfeed.</div>
+        <div className="card text-sm text-ink/60">Đăng nhập để đăng bài, bình luận và thả tim trên Bảng tin.</div>
       )}
 
       <NewsfeedClient

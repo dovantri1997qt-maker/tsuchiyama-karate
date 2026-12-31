@@ -3,40 +3,54 @@
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getSessionProfile } from '@/lib/auth';
+import type { PostBlock } from '@/lib/types';
 import { revalidatePath } from 'next/cache';
 
-const MAX_IMAGE_BYTES = 6 * 1024 * 1024; // chốt chặn an toàn — ảnh đã nén ở trình duyệt nên thường nhỏ hơn nhiều.
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-
-/** Đăng bài mới lên Newsfeed — bất kỳ tài khoản nào đã đăng nhập (không riêng admin/HLV). */
+/** Đăng bài mới lên Bảng tin — bất kỳ tài khoản nào đã đăng nhập (không riêng admin/HLV).
+ * Nội dung dạng "blocks" (nhiều đoạn văn/ảnh theo thứ tự kéo-thả), giống trang Hoạt động.
+ * Ảnh đã được nén sẵn ở trình duyệt trước khi gửi lên đây (xem NewFeedPostForm.tsx). */
 export async function createNewsfeedPost(formData: FormData) {
   const session = await getSessionProfile();
   if (!session) throw new Error('Vui lòng đăng nhập để đăng bài.');
 
   const title = String(formData.get('title') || '').trim();
   if (!title) throw new Error('Vui lòng nhập tiêu đề.');
-  const content = String(formData.get('content') || '').trim();
+  const count = Number(formData.get('block_count') || 0);
 
-  let image_url: string | null = null;
-  const file = formData.get('image') as File | null;
-  if (file && file.size > 0) {
-    if (!ALLOWED_TYPES.includes(file.type)) throw new Error('Chỉ hỗ trợ ảnh JPEG, PNG, WEBP hoặc GIF.');
-    if (file.size > MAX_IMAGE_BYTES) throw new Error('Ảnh quá lớn (tối đa 6MB sau khi nén).');
-    const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : file.type === 'image/gif' ? 'gif' : 'jpg';
-    const path = `newsfeed/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-    const admin = createAdminClient();
-    const { error: upErr } = await admin.storage.from('media').upload(path, file, { contentType: file.type });
-    if (upErr) throw new Error('Tải ảnh lên thất bại: ' + upErr.message);
-    image_url = admin.storage.from('media').getPublicUrl(path).data.publicUrl;
+  const admin = createAdminClient();
+  const blocks: PostBlock[] = [];
+  let firstImageUrl: string | null = null;
+  let firstText: string | null = null;
+
+  for (let i = 0; i < count; i++) {
+    const type = String(formData.get(`block_${i}_type`) || '');
+    if (type === 'text') {
+      const text = String(formData.get(`block_${i}_text`) || '').trim();
+      if (text) {
+        blocks.push({ type: 'text', text });
+        if (!firstText) firstText = text;
+      }
+    } else if (type === 'image') {
+      const file = formData.get(`block_${i}_image`) as File | null;
+      if (file && file.size > 0) {
+        const path = `newsfeed/${Date.now()}-${Math.random().toString(36).slice(2)}-${file.name}`;
+        const { error: upErr } = await admin.storage.from('media').upload(path, file, { contentType: file.type });
+        if (upErr) throw new Error('Tải ảnh lên thất bại: ' + upErr.message);
+        const url = admin.storage.from('media').getPublicUrl(path).data.publicUrl;
+        blocks.push({ type: 'image', url });
+        if (!firstImageUrl) firstImageUrl = url;
+      }
+    }
   }
+  if (!blocks.length) throw new Error('Vui lòng thêm ít nhất một đoạn văn hoặc một ảnh.');
 
-  // author_id/author_name được trigger set_newsfeed_author() tự gán từ phiên đăng nhập ở server,
-  // không cần (và không nên) gửi lên từ đây.
+  // author_id/author_name được trigger set_newsfeed_author() tự gán từ phiên đăng nhập ở server.
   const supabase = createClient();
   const { error } = await supabase.from('newsfeed_posts').insert({
     title,
-    content: content || null,
-    image_url,
+    body: firstText,
+    image_url: firstImageUrl,
+    blocks,
   });
   if (error) throw new Error(error.message);
   revalidatePath('/newsfeed');

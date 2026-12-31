@@ -10,9 +10,9 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   const supabase = createClient();
-  const { data: post } = await supabase.from('newsfeed_posts').select('title,content').eq('id', params.id).maybeSingle();
+  const { data: post } = await supabase.from('newsfeed_posts').select('title,body').eq('id', params.id).maybeSingle();
   if (!post) return {};
-  const description = (post.content || '').slice(0, 160) || 'Newsfeed của câu lạc bộ Tsuchiyama Karate.';
+  const description = (post.body || '').slice(0, 160) || 'Bảng tin của câu lạc bộ Tsuchiyama Karate.';
   return {
     title: post.title,
     description,

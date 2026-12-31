@@ -166,8 +166,9 @@ export type NewsfeedPost = {
   author_id: string;
   author_name: string;
   title: string;
-  content: string | null;
+  body: string | null;
   image_url: string | null;
+  blocks: PostBlock[] | null;
   created_at: string;
 };
 

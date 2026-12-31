@@ -6,6 +6,7 @@ import type { Post, Comment } from '@/lib/types';
 import { fmtDateVN } from '@/lib/format';
 import { addComment, deleteComment } from './actions';
 import { deletePost } from '../actions-posts';
+import CopyLinkButton from '@/components/CopyLinkButton';
 
 /** Trang chi tiết 1 bài hoạt động: toàn bộ nội dung (nhiều đoạn văn/ảnh) + bình luận. */
 export default function ActivityPost({
@@ -61,6 +62,10 @@ export default function ActivityPost({
             {post.body && <p className="text-sm text-ink/80 whitespace-pre-wrap leading-relaxed">{post.body}</p>}
           </>
         )}
+
+        <div className="pt-1 border-t border-black/5">
+          <CopyLinkButton path={`/hoat-dong/${post.id}`} size="md" />
+        </div>
       </div>
 
       <div className="card flex flex-col gap-3">

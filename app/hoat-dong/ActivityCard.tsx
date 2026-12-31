@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { Post } from '@/lib/types';
 import { fmtDateVN } from '@/lib/format';
+import CopyLinkButton from '@/components/CopyLinkButton';
 
 export default function ActivityCard({ post, commentCount }: { post: Post; commentCount: number }) {
   const excerpt = post.body ? (post.body.length > 160 ? post.body.slice(0, 160) + '…' : post.body) : null;
@@ -16,9 +17,10 @@ export default function ActivityCard({ post, commentCount }: { post: Post; comme
       <div className="flex-1 min-w-0 flex flex-col gap-1">
         {post.title && <h2 className="font-extrabold">{post.title}</h2>}
         {excerpt && <p className="text-sm text-ink/70 line-clamp-2">{excerpt}</p>}
-        <div className="flex items-center gap-3 text-xs text-ink/40 mt-auto">
+        <div className="flex items-center gap-3 text-xs text-ink/40 mt-auto flex-wrap">
           <span>{fmtDateVN(post.created_at.slice(0, 10))}</span>
           <span>💬 {commentCount} bình luận</span>
+          <CopyLinkButton path={`/hoat-dong/${post.id}`} />
         </div>
       </div>
     </Link>

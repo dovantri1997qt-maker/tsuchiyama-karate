@@ -1,12 +1,20 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import type { NewsfeedPost } from '@/lib/types';
+import type { NewsfeedPost, PostBlock } from '@/lib/types';
 import { normalizeSearch } from '@/lib/format';
 import NewsfeedCard from './NewsfeedCard';
 import Pager from '@/components/Pager';
 
-const PAGE_SIZE = 6;
+const PAGE_SIZE = 5;
+
+function searchTextOf(post: NewsfeedPost): string {
+  const blockText = (post.blocks || [])
+    .filter((b): b is PostBlock & { type: 'text' } => b.type === 'text')
+    .map((b) => b.text)
+    .join(' ');
+  return normalizeSearch([post.title, post.body, post.author_name, blockText].filter(Boolean).join(' '));
+}
 
 export default function NewsfeedClient({
   posts, commentCounts, likeCounts, likedByMe, canInteract,
@@ -20,13 +28,11 @@ export default function NewsfeedClient({
   const [q, setQ] = useState('');
   const [page, setPage] = useState(0);
 
-  // posts đã được sắp xếp mới nhất trước từ server.
+  // posts đã được sắp xếp mới nhất trước từ server, nên trang 1 luôn là 5 bài gần nhất.
   const filtered = useMemo(() => {
     const needle = normalizeSearch(q).trim();
     if (!needle) return posts;
-    return posts.filter((p) =>
-      normalizeSearch([p.title, p.content, p.author_name].filter(Boolean).join(' ')).includes(needle)
-    );
+    return posts.filter((p) => searchTextOf(p).includes(needle));
   }, [posts, q]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -56,7 +62,7 @@ export default function NewsfeedClient({
           ))
         ) : (
           <div className="card text-center text-ink/50">
-            {q.trim() ? 'Không tìm thấy bài viết phù hợp.' : 'Chưa có bài viết nào trên Newsfeed.'}
+            {q.trim() ? 'Không tìm thấy bài viết phù hợp.' : 'Chưa có bài viết nào trên Bảng tin.'}
           </div>
         )}
       </div>

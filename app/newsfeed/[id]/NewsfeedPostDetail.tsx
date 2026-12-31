@@ -7,9 +7,10 @@ import type { NewsfeedPost, NewsfeedComment } from '@/lib/types';
 import { fmtDateVN } from '@/lib/format';
 import { deleteNewsfeedPost } from '../actions';
 import LikeButton from '../LikeButton';
-import CopyLinkButton from '../CopyLinkButton';
+import CopyLinkButton from '@/components/CopyLinkButton';
 
-/** Trang chi tiết 1 bài Newsfeed: nội dung, thả tim, bình luận hiển thị theo thời gian thực. */
+/** Trang chi tiết 1 bài Bảng tin: tiêu đề trên cùng, ảnh phóng to nằm giữa, nội dung tiếp theo,
+ * rồi đến hàng lượt thích + chia sẻ, và bình luận hiển thị theo thời gian thực ở dưới cùng. */
 export default function NewsfeedPostDetail({
   post, initialComments, initialLikeCount, initiallyLiked, session,
 }: {
@@ -85,7 +86,8 @@ export default function NewsfeedPostDetail({
 
   return (
     <article className="flex flex-col gap-5">
-      <div className="card flex flex-col gap-3">
+      <div className="card flex flex-col gap-4">
+        {/* Tiêu đề trên cùng */}
         <div className="flex items-start justify-between gap-2">
           <div>
             <h1 className="text-xl font-extrabold">{post.title}</h1>
@@ -100,20 +102,47 @@ export default function NewsfeedPostDetail({
           )}
         </div>
 
-        {post.image_url && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={post.image_url} alt={post.title} className="w-full max-h-[600px] object-cover rounded-xl" />
+        {/* Nội dung: ảnh phóng to nằm giữa, các đoạn văn theo đúng thứ tự đã sắp xếp khi đăng */}
+        {post.blocks?.length ? (
+          <div className="flex flex-col gap-4">
+            {post.blocks.map((b, i) =>
+              b.type === 'image' ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={i}
+                  src={b.url}
+                  alt=""
+                  className="w-full sm:max-w-xl mx-auto max-h-[70vh] object-contain rounded-xl bg-black/5"
+                />
+              ) : (
+                <p key={i} className="text-sm text-ink/80 whitespace-pre-wrap leading-relaxed">{b.text}</p>
+              )
+            )}
+          </div>
+        ) : (
+          <>
+            {post.image_url && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={post.image_url}
+                alt={post.title}
+                className="w-full sm:max-w-xl mx-auto max-h-[70vh] object-contain rounded-xl bg-black/5"
+              />
+            )}
+            {post.body && <p className="text-sm text-ink/80 whitespace-pre-wrap leading-relaxed">{post.body}</p>}
+          </>
         )}
-        {post.content && <p className="text-sm text-ink/80 whitespace-pre-wrap leading-relaxed">{post.content}</p>}
 
-        <div className="flex items-center gap-2 flex-wrap">
+        {/* Lượt thích, bình luận (số lượng) và nút chia sẻ — nằm bên dưới cùng */}
+        <div className="flex items-center gap-2 flex-wrap pt-1 border-t border-black/5">
           <LikeButton postId={post.id} initialCount={initialLikeCount} initiallyLiked={initiallyLiked} canInteract={!!session} size="md" />
+          <span className="text-xs text-ink/40">💬 {comments.length} bình luận</span>
           <CopyLinkButton path={`/newsfeed/${post.id}`} size="md" />
         </div>
       </div>
 
       <div className="card flex flex-col gap-3">
-        <h2 className="font-bold text-sm">💬 {comments.length} bình luận (theo thời gian thực)</h2>
+        <h2 className="font-bold text-sm">💬 Bình luận (theo thời gian thực)</h2>
 
         <div className="flex flex-col gap-3">
           {comments.map((c) => (

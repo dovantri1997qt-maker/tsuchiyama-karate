@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { getSessionProfile, isStaff } from '@/lib/auth';
 import type { ChatMessage } from '@/lib/types';
+import { getOnlineAccounts } from '@/app/actions-presence';
 import ChatClient from './ChatClient';
 import type { Metadata } from 'next';
 
@@ -15,10 +16,11 @@ export default async function ChatPage() {
   const session = await getSessionProfile();
   const supabase = createClient();
 
-  // Lấy song song: lịch sử gần nhất + mọi tin đã ghim (có thể cũ hơn giới hạn lịch sử).
-  const [{ data: history }, { data: pinned }] = await Promise.all([
+  // Lấy song song: lịch sử gần nhất + mọi tin đã ghim (có thể cũ hơn giới hạn lịch sử) + ai đang online.
+  const [{ data: history }, { data: pinned }, initialOnlineAccounts] = await Promise.all([
     supabase.from('chat_messages').select('*').order('created_at', { ascending: false }).limit(HISTORY_LIMIT),
     supabase.from('chat_messages').select('*').eq('pinned', true).order('created_at', { ascending: true }).limit(50),
+    getOnlineAccounts(),
   ]);
 
   const byId = new Map<string, ChatMessage>();
@@ -34,6 +36,7 @@ export default async function ChatPage() {
       currentRawNickname={session!.profile.display_name || ''}
       currentEmail={session!.profile.email || ''}
       isStaff={isStaff(session!.profile.role)}
+      initialOnlineAccounts={initialOnlineAccounts}
     />
   );
 }

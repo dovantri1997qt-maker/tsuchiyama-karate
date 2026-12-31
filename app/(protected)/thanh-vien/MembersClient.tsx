@@ -18,6 +18,7 @@ const PRINT_COLUMNS: PrintColumn[] = [
   { key: 'gender', label: 'Giới tính', default: true, render: (m) => m.gender || '—' },
   { key: 'status', label: 'Trạng thái', default: true, render: (m) => m.status },
   { key: 'phone', label: 'Điện thoại', default: true, render: (m) => m.phone || '—' },
+  { key: 'facebook', label: 'Facebook', default: false, render: (m) => m.facebook || '—' },
   { key: 'dob', label: 'Ngày sinh', default: false, render: (m) => fmtDateVN(m.dob) },
   { key: 'parent', label: 'Phụ huynh', default: false, render: (m) => m.parent || '—' },
   { key: 'join_date', label: 'Ngày vào', default: false, render: (m) => fmtDateVN(m.join_date) },

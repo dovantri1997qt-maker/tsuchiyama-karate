@@ -40,6 +40,7 @@ export async function saveMember(formData: FormData) {
     gender: String(formData.get('gender') || ''),
     parent: String(formData.get('parent') || '').trim(),
     phone: String(formData.get('phone') || '').trim(),
+    facebook: String(formData.get('facebook') || '').trim() || null,
     belt: String(formData.get('belt') || 'Trắng'),
     join_date: String(formData.get('join_date') || '') || null,
     status: String(formData.get('status') || 'Đang tập'),

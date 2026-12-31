@@ -60,6 +60,7 @@ export default function MemberModal({
             </label>
             <label>Phụ huynh<input name="parent" defaultValue={member?.parent || ''} /></label>
             <label>Số điện thoại<input name="phone" defaultValue={member?.phone || ''} /></label>
+            <label>Facebook<input name="facebook" defaultValue={member?.facebook || ''} /></label>
             <label>Cấp đai
               <select name="belt" defaultValue={member?.belt || 'Trắng'}>
                 {BELTS.map((b) => <option key={b}>{b}</option>)}

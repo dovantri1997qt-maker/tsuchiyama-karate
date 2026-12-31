@@ -17,6 +17,7 @@ export type Member = {
   gender: string | null;
   parent: string | null;
   phone: string | null;
+  facebook: string | null;
   belt: string | null;
   join_date: string | null;
   status: string;
@@ -151,4 +152,11 @@ export type Presence = {
   role: string | null;
   path: string | null;
   last_seen: string;
+};
+
+/** 1 tài khoản đang online (đã gộp các tab trùng) — dùng để hiện số người đang online trong Chat. */
+export type OnlineAccount = {
+  user_id: string;
+  display_name: string | null;
+  role: string | null;
 };

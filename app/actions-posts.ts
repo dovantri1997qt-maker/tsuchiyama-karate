@@ -2,13 +2,13 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getSessionProfile, isAdmin } from '@/lib/auth';
+import { getSessionProfile, isAdmin, isStaff } from '@/lib/auth';
 import type { PostBlock } from '@/lib/types';
 import { revalidatePath } from 'next/cache';
 
 export async function createPost(formData: FormData) {
   const session = await getSessionProfile();
-  if (!session || !isAdmin(session.profile.role)) throw new Error('Chỉ admin mới có quyền đăng bài Hoạt động.');
+  if (!session || !isStaff(session.profile.role)) throw new Error('Bạn không có quyền đăng bài Hoạt động.');
 
   const title = String(formData.get('title') || '').trim();
   if (!title) throw new Error('Vui lòng nhập tiêu đề.');

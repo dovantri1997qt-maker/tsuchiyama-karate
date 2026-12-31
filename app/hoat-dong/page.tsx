@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
-import { isAdmin, getSessionProfile } from '@/lib/auth';
+import { isStaff, getSessionProfile } from '@/lib/auth';
 import type { Post } from '@/lib/types';
 import NewPostForm from '../NewPostForm';
 import HoatDongClient from './HoatDongClient';
@@ -20,8 +20,8 @@ export default async function HoatDongPage() {
   ]);
 
   const session = await getSessionProfile();
-  // Chỉ admin đăng bài Hoạt động (HLV không còn quyền này).
-  const canPost = isAdmin(session?.profile.role);
+  // Admin và HLV đều được đăng bài Hoạt động.
+  const canPost = isStaff(session?.profile.role);
 
   const commentCounts: Record<string, number> = {};
   ((comments as { post_id: string }[]) || []).forEach((c) => {

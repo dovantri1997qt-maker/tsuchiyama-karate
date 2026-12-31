@@ -40,7 +40,20 @@ export async function confirmPasswordReset(_prevState: ConfirmState | undefined,
   }
 
   const { error } = await supabase.auth.updateUser({ password });
-  if (error) return { error: error.message || 'Đặt mật khẩu thất bại.' };
+  if (error) {
+    // Mã đã được dùng (xác thực thành công) nên dù bước này thất bại, mã cũ không dùng lại được nữa.
+    if (error.code === 'same_password') {
+      return {
+        error:
+          'Mật khẩu mới phải khác mật khẩu hiện tại. Mã xác nhận đã được dùng nên vui lòng bấm "Gửi lại từ đầu" để lấy mã mới, rồi nhập một mật khẩu khác.',
+      };
+    }
+    return {
+      error:
+        (error.message || 'Đặt mật khẩu thất bại.') +
+        ' Mã xác nhận đã được dùng, vui lòng bấm "Gửi lại từ đầu" để lấy mã mới.',
+    };
+  }
 
   redirect('/thanh-vien');
 }

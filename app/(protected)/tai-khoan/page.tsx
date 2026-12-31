@@ -63,10 +63,11 @@ export default async function TaiKhoanPage() {
             <Link href="/quan-tri/noi-dung" className="btn btn-sm btn-primary">Trang chủ / Giới thiệu</Link>
             <Link href="/lich-tap" className="btn btn-sm">Lịch tập</Link>
             <Link href="/tai-lieu" className="btn btn-sm">Tài liệu &amp; Bài quyền</Link>
+            <Link href="/hoat-dong" className="btn btn-sm">Hoạt động (đăng bài)</Link>
             <Link href="/quan-tri/dang-ky" className="btn btn-sm">Xem đăng ký mới</Link>
           </div>
           <p className="text-xs text-ink/50 mt-1">
-            Bạn không có quyền chỉnh sửa Quỹ, Thành viên, đăng/xoá bài Hoạt động hoặc xoá Đăng ký mới — liên hệ admin
+            Bạn không có quyền chỉnh sửa Quỹ, Thành viên, xoá bài Hoạt động hoặc xoá Đăng ký mới — liên hệ admin
             nếu cần.
           </p>
         </section>

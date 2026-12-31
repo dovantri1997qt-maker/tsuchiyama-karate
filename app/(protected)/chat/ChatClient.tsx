@@ -14,36 +14,53 @@ function fmtTime(s: string) {
 }
 
 export default function ChatClient({
-  initialMessages, currentUserId, currentDisplayName,
-}: { initialMessages: ChatMessage[]; currentUserId: string; currentDisplayName: string }) {
+  initialMessages, currentUserId, currentDisplayName, isStaff,
+}: {
+  initialMessages: ChatMessage[];
+  currentUserId: string;
+  currentDisplayName: string;
+  isStaff: boolean;
+}) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [online, setOnline] = useState(true);
+
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [busyAction, setBusyAction] = useState(false);
+
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [searchResults, setSearchResults] = useState<ChatMessage[] | null>(null);
+
   const bottomRef = useRef<HTMLDivElement>(null);
   const supabase = useMemo(() => createClient(), []);
 
-  // Theo dõi tin nhắn mới gần như ngay lập tức bằng Supabase Realtime.
+  // Theo dõi tin nhắn mới / cập nhật (ghim) / xoá gần như ngay lập tức bằng Supabase Realtime.
   useEffect(() => {
     const channel = supabase
       .channel('chat-messages')
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'chat_messages' },
-        (payload) => {
-          const row = payload.new as ChatMessage;
-          setMessages((prev) => (prev.some((m) => m.id === row.id) ? prev : [...prev, row]));
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: 'DELETE', schema: 'public', table: 'chat_messages' },
-        (payload) => {
-          const old = payload.old as { id: string };
-          setMessages((prev) => prev.filter((m) => m.id !== old.id));
-        }
-      )
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, (payload) => {
+        const row = payload.new as ChatMessage;
+        setMessages((prev) => (prev.some((m) => m.id === row.id) ? prev : [...prev, row]));
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'chat_messages' }, (payload) => {
+        const row = payload.new as ChatMessage;
+        setMessages((prev) => prev.map((m) => (m.id === row.id ? row : m)));
+      })
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chat_messages' }, (payload) => {
+        const old = payload.old as { id: string };
+        setMessages((prev) => prev.filter((m) => m.id !== old.id));
+        setSelected((prev) => {
+          if (!prev.has(old.id)) return prev;
+          const next = new Set(prev);
+          next.delete(old.id);
+          return next;
+        });
+      })
       .subscribe((status) => setOnline(status === 'SUBSCRIBED'));
 
     return () => {
@@ -52,8 +69,8 @@ export default function ChatClient({
   }, [supabase]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length]);
+    if (!searchResults) bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages.length, searchResults]);
 
   async function send() {
     const content = text.trim();
@@ -73,34 +90,228 @@ export default function ChatClient({
     setText('');
   }
 
+  function canDelete(m: ChatMessage) {
+    return isStaff || m.sender_id === currentUserId;
+  }
+
+  function toggleSelected(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function exitSelectMode() {
+    setSelectMode(false);
+    setSelected(new Set());
+  }
+
+  async function deleteSelected() {
+    if (selected.size === 0) return;
+    if (!confirm(`Xoá ${selected.size} tin nhắn đã chọn? Không thể hoàn tác.`)) return;
+    setBusyAction(true);
+    setError('');
+    const ids = Array.from(selected);
+    const { error: delError } = await supabase.from('chat_messages').delete().in('id', ids);
+    setBusyAction(false);
+    if (delError) {
+      setError('Xoá tin nhắn đã chọn thất bại, thử lại nhé.');
+      return;
+    }
+    setMessages((prev) => prev.filter((m) => !selected.has(m.id)));
+    setSelected(new Set());
+  }
+
+  async function deleteAll() {
+    if (!confirm('Xoá TOÀN BỘ tin nhắn trong phòng chat chung? Không thể hoàn tác.')) return;
+    setBusyAction(true);
+    setError('');
+    const { error: delError } = await supabase.from('chat_messages').delete().not('id', 'is', null);
+    setBusyAction(false);
+    if (delError) {
+      setError('Xoá toàn bộ tin nhắn thất bại, thử lại nhé.');
+      return;
+    }
+    setMessages([]);
+    setSelected(new Set());
+    exitSelectMode();
+  }
+
+  async function togglePin(m: ChatMessage) {
+    setError('');
+    const { error: pinError } = await supabase.from('chat_messages').update({ pinned: !m.pinned }).eq('id', m.id);
+    if (pinError) {
+      setError('Thao tác ghim thất bại, thử lại nhé.');
+      return;
+    }
+    setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, pinned: !m.pinned } : x)));
+  }
+
+  async function runSearch() {
+    const q = searchQuery.trim();
+    if (!q) { setSearchResults(null); return; }
+    setSearching(true);
+    setError('');
+    const { data, error: searchError } = await supabase
+      .from('chat_messages')
+      .select('*')
+      .or(`content.ilike.%${q}%,sender_name.ilike.%${q}%`)
+      .order('created_at', { ascending: false })
+      .limit(100);
+    setSearching(false);
+    if (searchError) {
+      setError('Tìm kiếm thất bại, thử lại nhé.');
+      return;
+    }
+    setSearchResults((data as ChatMessage[]) || []);
+  }
+
+  function closeSearch() {
+    setSearchOpen(false);
+    setSearchQuery('');
+    setSearchResults(null);
+  }
+
+  const pinnedMessages = useMemo(
+    () => messages.filter((m) => m.pinned).sort((a, b) => a.created_at.localeCompare(b.created_at)),
+    [messages]
+  );
+
+  function MessageBubble({ m, inSearch }: { m: ChatMessage; inSearch?: boolean }) {
+    const mine = m.sender_id === currentUserId;
+    const checked = selected.has(m.id);
+    return (
+      <div className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
+        <span className="text-xs font-semibold text-ink/50 px-1">
+          {m.sender_name}
+          {m.pinned && ' · 📌'}
+        </span>
+        <div className={`flex items-end gap-1.5 ${mine ? 'flex-row-reverse' : ''}`}>
+          {selectMode && !inSearch && canDelete(m) && (
+            <input
+              type="checkbox"
+              className="mb-1.5 flex-none h-4 w-4"
+              checked={checked}
+              onChange={() => toggleSelected(m.id)}
+            />
+          )}
+          <div
+            className={`max-w-[75vw] sm:max-w-[60%] rounded-2xl px-3.5 py-2 text-sm whitespace-pre-wrap break-words
+              ${mine ? 'bg-navy text-white rounded-br-sm' : 'bg-black/5 text-ink rounded-bl-sm'}`}
+          >
+            {m.content}
+          </div>
+          {isStaff && !inSearch && (
+            <button
+              type="button"
+              title={m.pinned ? 'Bỏ ghim' : 'Ghim tin nhắn'}
+              className="flex-none text-sm opacity-40 hover:opacity-100"
+              onClick={() => togglePin(m)}
+            >
+              📌
+            </button>
+          )}
+        </div>
+        <span className="text-[11px] text-ink/35 px-1 mt-0.5">{fmtTime(m.created_at)}</span>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-3 h-[calc(100vh-180px)] min-h-[420px]">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="font-extrabold text-lg">Phòng chat chung</h1>
-        <span className={`text-xs font-semibold px-2 py-1 rounded-full ${online ? 'bg-infoBg text-info' : 'bg-black/5 text-ink/40'}`}>
-          {online ? '● Đang kết nối' : '○ Đang kết nối lại…'}
-        </span>
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className={`badge ${online ? 'badge-info' : 'badge-muted'}`}>
+            {online ? '● Đang kết nối' : '○ Đang kết nối lại…'}
+          </span>
+          <button
+            type="button"
+            className={`btn btn-sm ${searchOpen ? 'btn-primary' : ''}`}
+            onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
+          >
+            🔍 Tìm kiếm
+          </button>
+          {!selectMode ? (
+            <button type="button" className="btn btn-sm" onClick={() => setSelectMode(true)}>
+              ✓ Chọn
+            </button>
+          ) : (
+            <button type="button" className="btn btn-sm" onClick={exitSelectMode}>
+              Hủy chọn
+            </button>
+          )}
+          {isStaff && (
+            <button type="button" className="btn btn-sm btn-danger" disabled={busyAction} onClick={deleteAll}>
+              🗑️ Xóa toàn bộ
+            </button>
+          )}
+        </div>
       </div>
 
-      <div className="card flex-1 overflow-y-auto flex flex-col gap-2.5 p-4">
-        {messages.length === 0 && (
-          <p className="text-ink/40 text-sm m-auto">Chưa có tin nhắn nào. Hãy là người đầu tiên bắt chuyện!</p>
-        )}
-        {messages.map((m) => {
-          const mine = m.sender_id === currentUserId;
-          return (
-            <div key={m.id} className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
-              {!mine && <span className="text-xs font-semibold text-ink/50 px-1">{m.sender_name}</span>}
-              <div
-                className={`max-w-[80%] sm:max-w-[65%] rounded-2xl px-3.5 py-2 text-sm whitespace-pre-wrap break-words
-                  ${mine ? 'bg-navy text-white rounded-br-sm' : 'bg-black/5 text-ink rounded-bl-sm'}`}
-              >
-                {m.content}
-              </div>
-              <span className="text-[11px] text-ink/35 px-1 mt-0.5">{fmtTime(m.created_at)}</span>
+      {searchOpen && (
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); runSearch(); }}>
+          <input
+            className="flex-1 rounded-xl border border-black/15 px-3 py-2 text-sm"
+            placeholder="Tìm theo nội dung hoặc tên người gửi…"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            autoFocus
+          />
+          <button type="submit" className="btn btn-primary flex-none" disabled={searching}>
+            {searching ? 'Đang tìm…' : 'Tìm'}
+          </button>
+          <button type="button" className="btn flex-none" onClick={closeSearch}>Đóng</button>
+        </form>
+      )}
+
+      {selectMode && (
+        <div className="flex items-center justify-between gap-2 text-sm bg-black/5 rounded-xl px-3 py-2">
+          <span>Đã chọn {selected.size} tin nhắn</span>
+          <button
+            type="button"
+            className="btn btn-sm btn-danger"
+            disabled={selected.size === 0 || busyAction}
+            onClick={deleteSelected}
+          >
+            Xóa đã chọn
+          </button>
+        </div>
+      )}
+
+      {!searchResults && pinnedMessages.length > 0 && (
+        <div className="flex flex-col gap-1.5 bg-warnBg rounded-xl px-3 py-2">
+          <span className="text-xs font-bold text-warn">📌 Tin nhắn đã ghim</span>
+          {pinnedMessages.map((m) => (
+            <div key={m.id} className="flex items-start justify-between gap-2 text-sm">
+              <span><b className="font-semibold">{m.sender_name}:</b> {m.content}</span>
+              {isStaff && (
+                <button type="button" className="text-xs text-ink/50 hover:text-ink flex-none" onClick={() => togglePin(m)}>
+                  Bỏ ghim
+                </button>
+              )}
             </div>
-          );
-        })}
+          ))}
+        </div>
+      )}
+
+      <div className="card flex-1 overflow-y-auto flex flex-col gap-2.5 p-4">
+        {searchResults && (
+          <div className="flex items-center justify-between text-xs text-ink/50 pb-1 mb-1 border-b border-black/10">
+            <span>Kết quả tìm kiếm cho &quot;{searchQuery}&quot; ({searchResults.length})</span>
+            <button type="button" className="font-semibold text-navy" onClick={closeSearch}>← Quay lại</button>
+          </div>
+        )}
+        {(searchResults ?? messages).length === 0 && (
+          <p className="text-ink/40 text-sm m-auto">
+            {searchResults ? 'Không tìm thấy tin nhắn nào.' : 'Chưa có tin nhắn nào. Hãy là người đầu tiên bắt chuyện!'}
+          </p>
+        )}
+        {searchResults
+          ? searchResults.slice().reverse().map((m) => <MessageBubble key={m.id} m={m} inSearch />)
+          : messages.map((m) => <MessageBubble key={m.id} m={m} />)}
         <div ref={bottomRef} />
       </div>
 

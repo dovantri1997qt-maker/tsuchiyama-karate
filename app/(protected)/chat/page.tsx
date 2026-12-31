@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
-import { getSessionProfile } from '@/lib/auth';
+import { getSessionProfile, isStaff } from '@/lib/auth';
 import type { ChatMessage } from '@/lib/types';
 import ChatClient from './ChatClient';
 import type { Metadata } from 'next';
@@ -14,19 +14,24 @@ const HISTORY_LIMIT = 200;
 export default async function ChatPage() {
   const session = await getSessionProfile();
   const supabase = createClient();
-  const { data } = await supabase
-    .from('chat_messages')
-    .select('*')
-    .order('created_at', { ascending: false })
-    .limit(HISTORY_LIMIT);
 
-  const initialMessages = ((data as ChatMessage[]) || []).slice().reverse();
+  // Lấy song song: lịch sử gần nhất + mọi tin đã ghim (có thể cũ hơn giới hạn lịch sử).
+  const [{ data: history }, { data: pinned }] = await Promise.all([
+    supabase.from('chat_messages').select('*').order('created_at', { ascending: false }).limit(HISTORY_LIMIT),
+    supabase.from('chat_messages').select('*').eq('pinned', true).order('created_at', { ascending: true }).limit(50),
+  ]);
+
+  const byId = new Map<string, ChatMessage>();
+  ((pinned as ChatMessage[]) || []).forEach((m) => byId.set(m.id, m));
+  ((history as ChatMessage[]) || []).slice().reverse().forEach((m) => byId.set(m.id, m));
+  const initialMessages = Array.from(byId.values()).sort((a, b) => a.created_at.localeCompare(b.created_at));
 
   return (
     <ChatClient
       initialMessages={initialMessages}
       currentUserId={session!.userId}
       currentDisplayName={session!.profile.display_name || session!.profile.email || 'Thành viên'}
+      isStaff={isStaff(session!.profile.role)}
     />
   );
 }

@@ -139,4 +139,5 @@ export type ChatMessage = {
   sender_name: string;
   content: string;
   created_at: string;
+  pinned: boolean;
 };

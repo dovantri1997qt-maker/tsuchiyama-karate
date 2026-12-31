@@ -5,8 +5,8 @@ import type { Member, Due, DueSymbol } from '@/lib/types';
 import { ageFrom, fmtDateVN, nextBirthday } from '@/lib/format';
 
 export default function HoSoClient({
-  members, dues, years, dueSymbols,
-}: { members: Member[]; dues: Due[]; years: number[]; dueSymbols: DueSymbol[] }) {
+  members, dues, years, dueSymbols, canPrint,
+}: { members: Member[]; dues: Due[]; years: number[]; dueSymbols: DueSymbol[]; canPrint: boolean }) {
   // Sắp xếp theo thứ tự mã số (tăng dần) để bấm mũi tên/phím mũi tên chuyển qua lại cho đúng thứ tự.
   const active = useMemo(
     () => members.filter((m) => m.status !== 'Đã nghỉ').sort((a, b) => Number(a.code) - Number(b.code)),
@@ -72,7 +72,7 @@ export default function HoSoClient({
           {active.map((o) => <option key={o.id} value={o.id}>#{o.code} · {o.name}</option>)}
         </select>
         <button className="btn flex-none" disabled={currentIndex >= active.length - 1} onClick={goNext} title="Hồ sơ sau (phím →)">▶</button>
-        <button className="btn flex-none" onClick={() => window.print()}>🖨️ In / Xuất PDF</button>
+        {canPrint && <button className="btn flex-none" onClick={() => window.print()}>🖨️ In / Xuất PDF</button>}
       </div>
       <p className="text-xs text-ink/40 -mt-2 no-print">Mẹo: dùng phím mũi tên ← → trên bàn phím để xem hồ sơ trước/sau (theo thứ tự mã số #{active[0]?.code}–#{active[active.length - 1]?.code}). Hồ sơ {currentIndex + 1}/{active.length}.</p>
       <div className="card">

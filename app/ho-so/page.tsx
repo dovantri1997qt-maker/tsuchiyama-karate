@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
-import { getSessionProfile } from '@/lib/auth';
+import { getSessionProfile, isStaff } from '@/lib/auth';
 import type { Member, Due, MemberPublic, DueSymbol } from '@/lib/types';
 import type { Metadata } from 'next';
 
@@ -33,5 +33,13 @@ export default async function HoSoPage() {
   ]);
   const years: number[] = (yearsRow?.value as number[])?.length ? (yearsRow!.value as number[]) : [new Date().getFullYear()];
   const dueSymbols: DueSymbol[] = (symbolsRow?.value as DueSymbol[])?.length ? (symbolsRow!.value as DueSymbol[]) : DEFAULT_SYMBOLS;
-  return <HoSoClient members={(members as Member[]) || []} dues={(dues as Due[]) || []} years={years} dueSymbols={dueSymbols} />;
+  return (
+    <HoSoClient
+      members={(members as Member[]) || []}
+      dues={(dues as Due[]) || []}
+      years={years}
+      dueSymbols={dueSymbols}
+      canPrint={isStaff(session.profile.role)}
+    />
+  );
 }

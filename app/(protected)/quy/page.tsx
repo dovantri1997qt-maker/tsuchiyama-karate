@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
-import { getSessionProfile, isAdmin } from '@/lib/auth';
+import { getSessionProfile, isAdmin, isStaff } from '@/lib/auth';
 import type { Member, Due, MoneyEntry, DuesPriceType, DueSymbol } from '@/lib/types';
 import QuyClient from './QuyClient';
 
@@ -42,6 +42,7 @@ export default async function QuyPage() {
       duesPriceTypes={duesPriceTypes}
       dueSymbols={dueSymbols}
       canEdit={isAdmin(session?.profile.role)}
+      canPrint={isStaff(session?.profile.role)}
     />
   );
 }

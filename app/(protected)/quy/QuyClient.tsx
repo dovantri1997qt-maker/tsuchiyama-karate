@@ -6,10 +6,10 @@ import { fmtYen, fmtDateVN } from '@/lib/format';
 import { cycleDue, addMoney, updateMoney, deleteMoney, saveDuesPriceTypes, saveDueSymbols } from './actions';
 
 export default function QuyClient({
-  members, dues, expenses, income, years, duesPriceTypes, dueSymbols, canEdit,
+  members, dues, expenses, income, years, duesPriceTypes, dueSymbols, canEdit, canPrint,
 }: {
   members: Member[]; dues: Due[]; expenses: MoneyEntry[]; income: MoneyEntry[];
-  years: number[]; duesPriceTypes: DuesPriceType[]; dueSymbols: DueSymbol[]; canEdit: boolean;
+  years: number[]; duesPriceTypes: DuesPriceType[]; dueSymbols: DueSymbol[]; canEdit: boolean; canPrint: boolean;
 }) {
   // Mặc định hiển thị theo năm hiện tại (theo ngày hệ thống/trình duyệt), không phải năm xa nhất trong danh sách.
   const [year, setYear] = useState(() => {
@@ -86,7 +86,7 @@ export default function QuyClient({
           Quỹ lớp
           <span className="hidden print:inline font-normal text-sm text-ink/60"> — năm {year}</span>
         </h1>
-        <button className="btn btn-sm no-print" onClick={() => window.print()}>🖨️ In / Xuất PDF</button>
+        {canPrint && <button className="btn btn-sm no-print" onClick={() => window.print()}>🖨️ In / Xuất PDF</button>}
         <select className="rounded-lg border border-black/15 px-2 py-1.5 text-sm no-print" value={year} onChange={(e) => { setYear(Number(e.target.value)); setPersonFilter('all'); }}>
           {years.map((y) => <option key={y} value={y}>{y}</option>)}
         </select>

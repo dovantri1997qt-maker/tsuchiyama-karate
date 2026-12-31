@@ -104,7 +104,7 @@ export default function LichTapClient({ practice, canEdit }: { practice: Practic
           Lịch tập
           <span className="hidden print:inline font-normal text-sm text-ink/60"> — năm {year}{month !== 'all' ? `, tháng ${month}` : ''}</span>
         </h1>
-        <button className="btn no-print" onClick={() => window.print()}>🖨️ In / Xuất PDF</button>
+        {canEdit && <button className="btn no-print" onClick={() => window.print()}>🖨️ In / Xuất PDF</button>}
         <select className="rounded-lg border border-black/15 px-2 py-1.5 text-sm no-print" value={year} onChange={(e) => setYear(Number(e.target.value))}>
           {years.map((y) => <option key={y} value={y}>{y}</option>)}
         </select>

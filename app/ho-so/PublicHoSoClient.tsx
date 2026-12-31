@@ -55,7 +55,6 @@ export default function PublicHoSoClient({ members }: { members: MemberPublic[] 
           {active.map((o) => <option key={o.id} value={o.id}>#{o.code} · {o.name}</option>)}
         </select>
         <button className="btn flex-none" disabled={currentIndex >= active.length - 1} onClick={goNext} title="Hồ sơ sau (phím →)">▶</button>
-        <button className="btn flex-none" onClick={() => window.print()}>🖨️ In / Xuất PDF</button>
       </div>
       <p className="text-xs text-ink/40 -mt-2 no-print">Mẹo: dùng phím mũi tên ← → trên bàn phím để xem hồ sơ trước/sau. Hồ sơ {currentIndex + 1}/{active.length}.</p>
       <div className="card">

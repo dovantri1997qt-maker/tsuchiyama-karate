@@ -160,3 +160,22 @@ export type OnlineAccount = {
   display_name: string | null;
   role: string | null;
 };
+
+export type NewsfeedPost = {
+  id: string;
+  author_id: string;
+  author_name: string;
+  title: string;
+  content: string | null;
+  image_url: string | null;
+  created_at: string;
+};
+
+export type NewsfeedComment = {
+  id: string;
+  post_id: string;
+  author_id: string;
+  author_name: string;
+  content: string;
+  created_at: string;
+};

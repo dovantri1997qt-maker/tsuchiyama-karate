@@ -4,13 +4,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { ChatMessage, OnlineAccount } from '@/lib/types';
 import { getOnlineAccounts } from '@/app/actions-presence';
+import { compressImage } from '@/lib/imageCompress';
 import { updateMyDisplayName, uploadChatImage } from './actions';
 
 const ONLINE_POLL_MS = 20_000;
 const ROLE_LABEL: Record<string, string> = { admin: 'Admin', coach: 'HLV', member: 'Thành viên' };
-
-const MAX_DIM = 1280; // kích thước cạnh dài tối đa sau khi nén, đủ rõ để xem trên điện thoại/máy tính.
-const TARGET_BYTES = 1.2 * 1024 * 1024; // mục tiêu dung lượng sau nén — đỡ tốn chỗ lưu trữ của web.
 
 function fmtTime(s: string) {
   const d = new Date(s);
@@ -19,37 +17,6 @@ function fmtTime(s: string) {
   return sameDay
     ? d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
     : d.toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-}
-
-// Nén ảnh ngay trên trình duyệt trước khi tải lên, để đỡ tốn dung lượng lưu trữ của web.
-// Ảnh GIF động được giữ nguyên (nén lại sẽ làm mất hoạt ảnh), chỉ chặn nếu quá nặng.
-async function compressImage(file: File): Promise<File> {
-  if (file.type === 'image/gif') {
-    if (file.size > 6 * 1024 * 1024) throw new Error('GIF quá lớn (tối đa 6MB).');
-    return file;
-  }
-  const bitmap = await createImageBitmap(file);
-  let { width, height } = bitmap;
-  if (width > MAX_DIM || height > MAX_DIM) {
-    const scale = MAX_DIM / Math.max(width, height);
-    width = Math.round(width * scale);
-    height = Math.round(height * scale);
-  }
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return file;
-  ctx.drawImage(bitmap, 0, 0, width, height);
-
-  let quality = 0.78;
-  let blob: Blob | null = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
-  while (blob && blob.size > TARGET_BYTES && quality > 0.35) {
-    quality -= 0.15;
-    blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
-  }
-  if (!blob) return file;
-  return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
 }
 
 export default function ChatClient({

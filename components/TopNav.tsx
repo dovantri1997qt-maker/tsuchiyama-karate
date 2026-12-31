@@ -33,6 +33,7 @@ export default async function TopNav() {
           <Link href="/ho-so" className="px-3 py-2 rounded-full hover:bg-white/10">Hồ sơ</Link>
           <Link href="/lich-tap" className="px-3 py-2 rounded-full hover:bg-white/10">Lịch tập</Link>
           <Link href="/hoat-dong" className="px-3 py-2 rounded-full hover:bg-white/10">Hoạt động</Link>
+          <Link href="/newsfeed" className="px-3 py-2 rounded-full hover:bg-white/10">Newsfeed</Link>
           <Link href="/tai-lieu" className="px-3 py-2 rounded-full hover:bg-white/10">Tài liệu &amp; Bài quyền</Link>
           {session && (
             <>

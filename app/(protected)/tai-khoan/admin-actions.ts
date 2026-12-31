@@ -6,6 +6,8 @@ import { getSessionProfile } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import type { UserRole } from '@/lib/types';
 
+// Quản trị tài khoản đăng nhập — gộp vào trang Tài khoản của admin (trước đây là trang riêng
+// /quan-tri/tai-khoan), chỉ admin mới gọi được các action này.
 async function requireAdmin() {
   const session = await getSessionProfile();
   if (!session || session.profile.role !== 'admin') throw new Error('Chỉ admin mới có quyền quản lý tài khoản.');
@@ -31,7 +33,7 @@ export async function createAccount(formData: FormData) {
   const { error: upErr } = await admin.from('profiles').update({ role, display_name: display_name || null, member_id }).eq('id', data.user!.id);
   if (upErr) throw new Error(upErr.message);
 
-  revalidatePath('/quan-tri/tai-khoan');
+  revalidatePath('/tai-khoan');
 }
 
 export async function updateAccountRole(id: string, role: UserRole, member_id: string | null) {
@@ -39,7 +41,7 @@ export async function updateAccountRole(id: string, role: UserRole, member_id: s
   const admin = createAdminClient();
   const { error } = await admin.from('profiles').update({ role, member_id }).eq('id', id);
   if (error) throw new Error(error.message);
-  revalidatePath('/quan-tri/tai-khoan');
+  revalidatePath('/tai-khoan');
 }
 
 export async function resetPassword(id: string, password: string) {
@@ -56,5 +58,5 @@ export async function deleteAccount(id: string) {
   const admin = createAdminClient();
   const { error } = await admin.auth.admin.deleteUser(id);
   if (error) throw new Error(error.message);
-  revalidatePath('/quan-tri/tai-khoan');
+  revalidatePath('/tai-khoan');
 }

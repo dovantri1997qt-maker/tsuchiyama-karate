@@ -23,8 +23,9 @@ export default async function ThanhVienPage() {
   const supabase = createClient();
 
   if (!session) {
-    // Khách chưa đăng nhập: chỉ đọc từ view công khai (giới hạn cột), không đụng tới dues/quỹ.
-    const { data } = await supabase.from('members_public').select('*');
+    // Khách chưa đăng nhập: chỉ đọc từ view công khai (giới hạn cột), không đụng tới dues/quỹ,
+    // và không hiện các thành viên đã nghỉ tập.
+    const { data } = await supabase.from('members_public').select('*').neq('status', 'Đã nghỉ');
     return <PublicThanhVienClient members={(data as MemberPublic[]) || []} />;
   }
 

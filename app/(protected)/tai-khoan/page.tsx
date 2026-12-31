@@ -1,17 +1,25 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { getSessionProfile, isAdmin, isStaff } from '@/lib/auth';
 import { fmtDateVN } from '@/lib/format';
-import { BELT_COLOR, type Member, type DirectMessage, type PublicProfile } from '@/lib/types';
+import { BELT_COLOR, type Member, type DirectMessage, type PublicProfile, type Profile, type Presence } from '@/lib/types';
+import { getOnlineAccounts } from '@/app/actions-presence';
 import SelfServiceForms from './SelfServiceForms';
 import MyProfileForm from './MyProfileForm';
 import InboxClient from './InboxClient';
+import AdminAccountsPanel from './AdminAccountsPanel';
 
 export const dynamic = 'force-dynamic';
 
 // Trang tài khoản cá nhân — nội bộ, không cho Google thu thập.
 export const metadata: Metadata = { title: 'Tài khoản', robots: { index: false, follow: false } };
+
+// Xem như "đang hoạt động" nếu còn nhịp (heartbeat) trong 2 phút gần nhất.
+const ONLINE_WINDOW_MS = 2 * 60_000;
+// Dọn bớt các bản ghi presence quá cũ (không cần cron riêng) mỗi lần admin mở trang Tài khoản.
+const STALE_MS = 24 * 60 * 60_000;
 
 export default async function TaiKhoanPage() {
   const session = await getSessionProfile();
@@ -40,6 +48,26 @@ export default async function TaiKhoanPage() {
     supabase.from('profiles_public').select('*').neq('id', session!.userId).order('display_name'),
   ]);
 
+  // Quản trị tài khoản đăng nhập — gộp vào cuối trang này, chỉ fetch khi là admin.
+  let adminAccountsData: { profiles: Profile[]; members: Member[]; presence: Presence[]; initialOnlineAccounts: Awaited<ReturnType<typeof getOnlineAccounts>> } | null = null;
+  if (admin) {
+    const adminClient = createAdminClient();
+    const now = Date.now();
+    await adminClient.from('presence').delete().lt('last_seen', new Date(now - STALE_MS).toISOString());
+    const [{ data: allProfiles }, { data: allMembers }, { data: presenceRows }, initialOnlineAccounts] = await Promise.all([
+      adminClient.from('profiles').select('*').order('created_at'),
+      supabase.from('members').select('*').order('code'),
+      adminClient.from('presence').select('*').gte('last_seen', new Date(now - ONLINE_WINDOW_MS).toISOString()).order('last_seen', { ascending: false }),
+      getOnlineAccounts(),
+    ]);
+    adminAccountsData = {
+      profiles: (allProfiles as Profile[]) || [],
+      members: (allMembers as Member[]) || [],
+      presence: (presenceRows as Presence[]) || [],
+      initialOnlineAccounts,
+    };
+  }
+
   return (
     <div className="flex flex-col gap-5 max-w-2xl">
       <div>
@@ -65,8 +93,7 @@ export default async function TaiKhoanPage() {
             Bạn có toàn quyền chỉnh sửa trên toàn bộ website.
           </p>
           <div className="flex flex-wrap gap-2 mt-1">
-            <Link href="/quan-tri/tai-khoan" className="btn btn-sm btn-primary">Quản lý tài khoản</Link>
-            <Link href="/quan-tri/noi-dung" className="btn btn-sm">Trang chủ / Giới thiệu</Link>
+            <Link href="/quan-tri/noi-dung" className="btn btn-sm btn-primary">Trang chủ / Giới thiệu</Link>
             <Link href="/lich-tap" className="btn btn-sm">Lịch tập</Link>
             <Link href="/tai-lieu" className="btn btn-sm">Tài liệu &amp; Bài quyền</Link>
             <Link href="/hoat-dong" className="btn btn-sm">Hoạt động</Link>
@@ -135,6 +162,15 @@ export default async function TaiKhoanPage() {
       )}
 
       <SelfServiceForms currentEmail={session!.profile.email || ''} />
+
+      {admin && adminAccountsData && (
+        <AdminAccountsPanel
+          profiles={adminAccountsData.profiles}
+          members={adminAccountsData.members}
+          presence={adminAccountsData.presence}
+          initialOnlineAccounts={adminAccountsData.initialOnlineAccounts}
+        />
+      )}
     </div>
   );
 }

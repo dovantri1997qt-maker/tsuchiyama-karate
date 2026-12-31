@@ -107,7 +107,7 @@ export default function PublicThanhVienClient({ members }: { members: MemberPubl
           <input className="flex-1 min-w-[160px] rounded-lg border border-black/15 px-3 py-2 text-sm" placeholder="Tìm theo tên…" value={search} onChange={(e) => setSearch(e.target.value)} />
           <select className="rounded-lg border border-black/15 px-3 py-2 text-sm" value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option value="all">Tất cả trạng thái</option>
-            {['Đang tập', 'Tạm nghỉ', 'Về VN', 'Đã nghỉ'].map((s) => <option key={s} value={s}>{s}</option>)}
+            {['Đang tập', 'Tạm nghỉ', 'Về VN'].map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
         </div>
       </div>

@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Member, Profile, Presence, UserRole, OnlineAccount } from '@/lib/types';
-import { createAccount, updateAccountRole, resetPassword, deleteAccount } from './actions';
+import { createAccount, updateAccountRole, resetPassword, deleteAccount } from './admin-actions';
 import OnlineBadge from '@/components/OnlineBadge';
 
 const ROLE_LABEL: Record<UserRole, string> = { admin: 'Admin', coach: 'HLV (coach)', member: 'Thành viên' };
@@ -25,18 +25,22 @@ function timeAgoVN(iso: string): string {
   return `${Math.round(diffSec / 3600)} giờ trước`;
 }
 
-export default function TaiKhoanClient({
+/** Quản trị tài khoản đăng nhập — gộp vào cuối trang Tài khoản, chỉ admin thấy. Mặc định thu gọn,
+ * bấm "Mở quản trị tài khoản" mới hiện các hộp thoại (tạo tài khoản, đổi vai trò, đổi mật khẩu…). */
+export default function AdminAccountsPanel({
   profiles, members, presence, initialOnlineAccounts,
 }: { profiles: Profile[]; members: Member[]; presence: Presence[]; initialOnlineAccounts: OnlineAccount[] }) {
+  const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const [error, setError] = useState('');
   const router = useRouter();
 
-  // Tự làm mới trang sau mỗi 15s để danh sách "đang hoạt động" luôn cập nhật mà không cần F5 tay.
+  // Tự làm mới trang sau mỗi 15s (chỉ khi đang mở) để danh sách "đang hoạt động" luôn cập nhật.
   useEffect(() => {
+    if (!open) return;
     const id = setInterval(() => router.refresh(), 15_000);
     return () => clearInterval(id);
-  }, [router]);
+  }, [open, router]);
 
   function act(fn: () => Promise<any>) {
     start(async () => { setError(''); try { await fn(); } catch (e: any) { setError(e.message); } });
@@ -52,9 +56,24 @@ export default function TaiKhoanClient({
   });
   const onlineAccounts = Array.from(latestByUser.values()).sort((a, b) => (a.last_seen < b.last_seen ? 1 : -1));
 
+  if (!open) {
+    return (
+      <section className="card flex items-center justify-between flex-wrap gap-2">
+        <div>
+          <h2 className="font-bold">⚙️ Quản trị tài khoản đăng nhập</h2>
+          <p className="text-xs text-ink/50">Tạo tài khoản, đổi vai trò, đổi mật khẩu, xem ai đang online…</p>
+        </div>
+        <button className="btn btn-sm" onClick={() => setOpen(true)}>Mở quản trị tài khoản</button>
+      </section>
+    );
+  }
+
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="font-extrabold text-lg">Quản trị tài khoản đăng nhập</h1>
+    <section className="card flex flex-col gap-4">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <h2 className="font-extrabold text-lg">⚙️ Quản trị tài khoản đăng nhập</h2>
+        <button className="btn btn-sm" onClick={() => setOpen(false)}>Thu gọn</button>
+      </div>
       <p className="text-sm text-ink/60 -mt-2">
         Tạo tài khoản (email + mật khẩu) cho từng thành viên/HLV. Mật khẩu có thể đổi lại bất cứ lúc nào bên dưới.
         Nhớ tắt &quot;Enable sign ups&quot; trong Supabase Auth để chỉ admin mới tạo được tài khoản mới (xem README).
@@ -63,7 +82,7 @@ export default function TaiKhoanClient({
       <div className="card flex flex-col gap-2">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2 flex-wrap">
-            <h2 className="font-bold text-sm">🟢 Đang hoạt động (2 phút gần nhất)</h2>
+            <h3 className="font-bold text-sm">🟢 Đang hoạt động (2 phút gần nhất)</h3>
             <OnlineBadge initialOnlineAccounts={initialOnlineAccounts} />
           </div>
           <span className="text-xs text-ink/50">
@@ -92,7 +111,7 @@ export default function TaiKhoanClient({
       </div>
 
       <div className="card">
-        <h2 className="font-bold text-sm mb-2">+ Tạo tài khoản mới</h2>
+        <h3 className="font-bold text-sm mb-2">+ Tạo tài khoản mới</h3>
         <form
           id="create-acc"
           action={(fd) => act(async () => { await createAccount(fd); (document.getElementById('create-acc') as HTMLFormElement)?.reset(); })}
@@ -129,7 +148,7 @@ export default function TaiKhoanClient({
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
   );
 }
 

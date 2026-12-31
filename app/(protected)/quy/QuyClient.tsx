@@ -21,6 +21,8 @@ export default function QuyClient({
   const [tab, setTab] = useState<'quy' | 'chi' | 'thu'>('quy');
   const [personFilter, setPersonFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [monthFilter, setMonthFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [showSettings, setShowSettings] = useState(false);
 
   // Thành viên đã nghỉ vẫn hiển thị trong năm họ còn tham gia — chỉ ẩn kể từ năm sau khi đã nghỉ.
@@ -60,11 +62,18 @@ export default function QuyClient({
   // Trạng thái của người đứng tên khoản thu/chi, tra theo tên trùng với thành viên (nếu có) — dùng để lọc khi in.
   const statusByName = useMemo(() => new Map(members.map((m) => [m.name, m.status])), [members]);
   const people = (table: MoneyEntry[]) => Array.from(new Set(table.map((e) => e.person).filter(Boolean))) as string[];
-  const byPersonAndStatus = (rows: MoneyEntry[]) => rows
+  // Lọc theo người, trạng thái, tháng (rút từ ngày chi/thu) và từ khoá tìm kiếm (nội dung/ghi chú/người).
+  const byFilters = (rows: MoneyEntry[]) => rows
     .filter((e) => personFilter === 'all' || e.person === personFilter)
-    .filter((e) => statusFilter === 'all' || statusByName.get(e.person || '') === statusFilter);
-  const filteredExp = byPersonAndStatus(expY);
-  const filteredInc = byPersonAndStatus(incY);
+    .filter((e) => statusFilter === 'all' || statusByName.get(e.person || '') === statusFilter)
+    .filter((e) => monthFilter === 'all' || Number(e.happened_on?.slice(5, 7) || 0) === Number(monthFilter))
+    .filter((e) => {
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) return true;
+      return (e.content || '').toLowerCase().includes(q) || (e.note || '').toLowerCase().includes(q) || (e.person || '').toLowerCase().includes(q);
+    });
+  const filteredExp = byFilters(expY);
+  const filteredInc = byFilters(incY);
 
   function act(fn: () => Promise<any>) {
     start(async () => { setError(''); try { await fn(); } catch (e: any) { setError(e.message); } });
@@ -167,6 +176,8 @@ export default function QuyClient({
           people={people(tab === 'chi' ? expY : incY)}
           personFilter={personFilter} setPersonFilter={setPersonFilter}
           statusFilter={statusFilter} setStatusFilter={setStatusFilter}
+          monthFilter={monthFilter} setMonthFilter={setMonthFilter}
+          searchQuery={searchQuery} setSearchQuery={setSearchQuery}
           year={year} canEdit={canEdit} pending={pending} act={act}
         />
       )}
@@ -222,11 +233,14 @@ function SettingsPanel({
 }
 
 function MoneySection({
-  table, rows, people, personFilter, setPersonFilter, statusFilter, setStatusFilter, year, canEdit, pending, act,
+  table, rows, people, personFilter, setPersonFilter, statusFilter, setStatusFilter,
+  monthFilter, setMonthFilter, searchQuery, setSearchQuery, year, canEdit, pending, act,
 }: {
   table: 'expenses' | 'income'; rows: MoneyEntry[]; people: string[];
   personFilter: string; setPersonFilter: (v: string) => void;
   statusFilter: string; setStatusFilter: (v: string) => void;
+  monthFilter: string; setMonthFilter: (v: string) => void;
+  searchQuery: string; setSearchQuery: (v: string) => void;
   year: number;
   canEdit: boolean; pending: boolean; act: (fn: () => Promise<any>) => void;
 }) {
@@ -245,7 +259,7 @@ function MoneySection({
             <input type="hidden" name="year" value={year} />
             <label className="field text-xs sm:col-span-2">Nội dung<input name="content" required /></label>
             <label className="field text-xs">Người<input name="person" /></label>
-            <label className="field text-xs">Ngày<input type="date" name="happened_on" /></label>
+            <label className="field text-xs">{table === 'expenses' ? 'Ngày chi' : 'Ngày thu'}<input type="date" name="happened_on" required /></label>
             <label className="field text-xs">Số tiền (¥)<input name="amount" type="number" required /></label>
             <label className="field text-xs sm:col-span-4">Ghi chú<input name="note" /></label>
             <button className="btn btn-primary" disabled={pending}>Thêm</button>
@@ -254,6 +268,16 @@ function MoneySection({
       )}
       <div className="card">
         <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
+          <input
+            className="rounded-lg border border-black/15 px-2 py-1.5 text-sm no-print"
+            placeholder={`🔎 Tìm ${label}…`}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          <select className="rounded-lg border border-black/15 px-2 py-1.5 text-sm no-print" value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)} title="Lọc theo tháng (dựa trên ngày đã nhập)">
+            <option value="all">Tất cả tháng</option>
+            {Array.from({ length: 12 }, (_, i) => i + 1).map((mo) => <option key={mo} value={mo}>Tháng {mo}</option>)}
+          </select>
           <select className="rounded-lg border border-black/15 px-2 py-1.5 text-sm no-print" value={personFilter} onChange={(e) => setPersonFilter(e.target.value)}>
             <option value="all">Tất cả người</option>
             {people.map((p) => <option key={p} value={p}>{p}</option>)}
@@ -266,10 +290,12 @@ function MoneySection({
             <option value="Đã nghỉ">Đã nghỉ</option>
           </select>
           <span className="hidden print:inline text-xs text-ink/60">
+            {searchQuery.trim() && `Tìm: "${searchQuery.trim()}". `}
+            {monthFilter !== 'all' && `Tháng: ${monthFilter}. `}
             {personFilter !== 'all' && `Người: ${personFilter}. `}
             {statusFilter !== 'all' && `Trạng thái: ${statusFilter}.`}
           </span>
-          <div className="font-bold text-sm">Tổng: {fmtYen(total)}</div>
+          <div className="font-bold text-sm">Tổng (năm {year}{monthFilter !== 'all' ? `, tháng ${monthFilter}` : ''}): {fmtYen(total)}</div>
         </div>
         <div className="overflow-x-auto">
           <table>

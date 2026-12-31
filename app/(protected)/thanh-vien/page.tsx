@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
-import { getSessionProfile, isAdmin } from '@/lib/auth';
+import { getSessionProfile, isAdmin, isStaff } from '@/lib/auth';
 import type { Member, DuesPriceType } from '@/lib/types';
 import MembersClient from './MembersClient';
 
@@ -21,6 +21,7 @@ export default async function MembersPage() {
       members={(data as Member[]) || []}
       priceTypes={priceTypes}
       canEdit={isAdmin(session?.profile.role)}
+      canPrint={isStaff(session?.profile.role)}
     />
   );
 }

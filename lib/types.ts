@@ -142,3 +142,13 @@ export type ChatMessage = {
   pinned: boolean;
   image_url: string | null;
 };
+
+/** 1 trình duyệt/tab đang mở trang web — dùng để admin xem ai đang hoạt động + đếm khách ẩn danh. */
+export type Presence = {
+  session_id: string;
+  user_id: string | null;
+  display_name: string | null;
+  role: string | null;
+  path: string | null;
+  last_seen: string;
+};

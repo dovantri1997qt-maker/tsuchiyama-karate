@@ -1,18 +1,53 @@
 'use client';
 
-import { useState, useTransition } from 'react';
-import type { Member, Profile, UserRole } from '@/lib/types';
+import { useEffect, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import type { Member, Profile, Presence, UserRole } from '@/lib/types';
 import { createAccount, updateAccountRole, resetPassword, deleteAccount } from './actions';
 
 const ROLE_LABEL: Record<UserRole, string> = { admin: 'Admin', coach: 'HLV (coach)', member: 'Thành viên' };
 
-export default function TaiKhoanClient({ profiles, members }: { profiles: Profile[]; members: Member[] }) {
+const PATH_LABEL: Record<string, string> = {
+  '/': 'Trang chủ', '/gioi-thieu': 'Giới thiệu', '/ho-so': 'Hồ sơ', '/lich-tap': 'Lịch tập',
+  '/hoat-dong': 'Hoạt động', '/tai-lieu': 'Tài liệu & Bài quyền', '/chat': 'Chat', '/thanh-vien': 'Thành viên',
+  '/sinh-nhat': 'Sinh nhật', '/quy': 'Quỹ', '/tai-khoan': 'Tài khoản', '/dang-nhap': 'Đăng nhập',
+};
+function pathLabel(path: string | null): string {
+  if (!path) return '—';
+  return PATH_LABEL[path] || (path.startsWith('/quan-tri') ? 'Quản trị' : path);
+}
+
+function timeAgoVN(iso: string): string {
+  const diffSec = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+  if (diffSec < 45) return 'vừa xong';
+  if (diffSec < 3600) return `${Math.round(diffSec / 60)} phút trước`;
+  return `${Math.round(diffSec / 3600)} giờ trước`;
+}
+
+export default function TaiKhoanClient({ profiles, members, presence }: { profiles: Profile[]; members: Member[]; presence: Presence[] }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState('');
+  const router = useRouter();
+
+  // Tự làm mới trang sau mỗi 15s để danh sách "đang hoạt động" luôn cập nhật mà không cần F5 tay.
+  useEffect(() => {
+    const id = setInterval(() => router.refresh(), 15_000);
+    return () => clearInterval(id);
+  }, [router]);
 
   function act(fn: () => Promise<any>) {
     start(async () => { setError(''); try { await fn(); } catch (e: any) { setError(e.message); } });
   }
+
+  // 1 người có thể mở nhiều tab — gộp lại, chỉ giữ lần hoạt động gần nhất của mỗi tài khoản.
+  const latestByUser = new Map<string, Presence>();
+  let anonCount = 0;
+  presence.forEach((p) => {
+    if (!p.user_id) { anonCount++; return; }
+    const existing = latestByUser.get(p.user_id);
+    if (!existing || existing.last_seen < p.last_seen) latestByUser.set(p.user_id, p);
+  });
+  const onlineAccounts = Array.from(latestByUser.values()).sort((a, b) => (a.last_seen < b.last_seen ? 1 : -1));
 
   return (
     <div className="flex flex-col gap-4">
@@ -21,6 +56,34 @@ export default function TaiKhoanClient({ profiles, members }: { profiles: Profil
         Tạo tài khoản (email + mật khẩu) cho từng thành viên/HLV. Mật khẩu có thể đổi lại bất cứ lúc nào bên dưới.
         Nhớ tắt &quot;Enable sign ups&quot; trong Supabase Auth để chỉ admin mới tạo được tài khoản mới (xem README).
       </p>
+
+      <div className="card flex flex-col gap-2">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <h2 className="font-bold text-sm">🟢 Đang hoạt động (2 phút gần nhất)</h2>
+          <span className="text-xs text-ink/50">
+            {onlineAccounts.length} tài khoản · {anonCount} khách ẩn danh đang xem trang
+          </span>
+        </div>
+        {onlineAccounts.length ? (
+          <div className="overflow-x-auto">
+            <table>
+              <thead><tr><th>Tên</th><th>Vai trò</th><th>Đang xem</th><th>Hoạt động</th></tr></thead>
+              <tbody>
+                {onlineAccounts.map((p) => (
+                  <tr key={p.user_id}>
+                    <td className="font-semibold">{p.display_name || '—'}</td>
+                    <td>{p.role ? ROLE_LABEL[p.role as UserRole] || p.role : '—'}</td>
+                    <td>{pathLabel(p.path)}</td>
+                    <td className="text-ink/60">{timeAgoVN(p.last_seen)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="text-xs text-ink/50">Hiện không có tài khoản nào đang hoạt động.</p>
+        )}
+      </div>
 
       <div className="card">
         <h2 className="font-bold text-sm mb-2">+ Tạo tài khoản mới</h2>

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Be_Vietnam_Pro } from 'next/font/google';
 import TopNav from '@/components/TopNav';
+import PresenceHeartbeat from '@/components/PresenceHeartbeat';
 import { SITE_URL, SITE_NAME, SITE_DESCRIPTION } from '@/lib/site';
 import './globals.css';
 
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="vi" className={beVietnam.variable}>
       <body className="font-sans bg-paper text-ink min-h-screen flex flex-col">
+        <PresenceHeartbeat />
         <TopNav />
         <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6">{children}</main>
         <footer className="text-center text-xs text-ink/40 py-6 no-print">Tsuchiyama Karate</footer>

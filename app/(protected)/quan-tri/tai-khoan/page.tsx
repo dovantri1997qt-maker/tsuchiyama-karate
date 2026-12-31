@@ -2,10 +2,15 @@ import { redirect } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { getSessionProfile } from '@/lib/auth';
-import type { Member, Profile } from '@/lib/types';
+import type { Member, Profile, Presence } from '@/lib/types';
 import TaiKhoanClient from './TaiKhoanClient';
 
 export const dynamic = 'force-dynamic';
+
+// Xem như "đang hoạt động" nếu còn nhịp (heartbeat) trong 2 phút gần nhất.
+const ONLINE_WINDOW_MS = 2 * 60_000;
+// Dọn bớt các bản ghi presence quá cũ (không cần cron riêng) mỗi lần trang này được admin mở.
+const STALE_MS = 24 * 60 * 60_000;
 
 export default async function TaiKhoanPage() {
   const session = await getSessionProfile();
@@ -13,10 +18,21 @@ export default async function TaiKhoanPage() {
 
   const admin = createAdminClient();
   const supabase = createClient();
-  const [{ data: profiles }, { data: members }] = await Promise.all([
+  const now = Date.now();
+
+  await admin.from('presence').delete().lt('last_seen', new Date(now - STALE_MS).toISOString());
+
+  const [{ data: profiles }, { data: members }, { data: presenceRows }] = await Promise.all([
     admin.from('profiles').select('*').order('created_at'),
     supabase.from('members').select('*').order('code'),
+    admin.from('presence').select('*').gte('last_seen', new Date(now - ONLINE_WINDOW_MS).toISOString()).order('last_seen', { ascending: false }),
   ]);
 
-  return <TaiKhoanClient profiles={(profiles as Profile[]) || []} members={(members as Member[]) || []} />;
+  return (
+    <TaiKhoanClient
+      profiles={(profiles as Profile[]) || []}
+      members={(members as Member[]) || []}
+      presence={(presenceRows as Presence[]) || []}
+    />
+  );
 }

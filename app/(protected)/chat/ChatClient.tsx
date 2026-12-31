@@ -21,20 +21,8 @@ export default function ChatClient({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [online, setOnline] = useState(true);
-  const [debug, setDebug] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
   const supabase = useMemo(() => createClient(), []);
-
-  // CHẨN ĐOÁN TẠM THỜI — sẽ xoá sau khi xác định xong nguyên nhân lỗi gửi tin nhắn.
-  useEffect(() => {
-    (async () => {
-      const cookieNames = document.cookie.split(';').map((c) => c.trim().split('=')[0]).filter((n) => n.startsWith('sb-'));
-      const { data, error } = await supabase.auth.getSession();
-      setDebug(
-        `cookies sb-*: ${cookieNames.join(', ') || '(không có)'} | session: ${data.session ? 'CÓ (uid ' + data.session.user.id.slice(0, 8) + ')' : 'KHÔNG'} | lỗi: ${error?.message || 'không'}`
-      );
-    })();
-  }, [supabase]);
 
   // Theo dõi tin nhắn mới gần như ngay lập tức bằng Supabase Realtime.
   useEffect(() => {
@@ -116,7 +104,6 @@ export default function ChatClient({
         <div ref={bottomRef} />
       </div>
 
-      {debug && <p className="text-[10px] text-ink/40 break-all">[debug] {debug}</p>}
       {error && <p className="text-sm text-danger">{error}</p>}
 
       <form

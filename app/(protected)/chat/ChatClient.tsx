@@ -3,6 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { ChatMessage } from '@/lib/types';
+import { updateMyDisplayName, uploadChatImage } from './actions';
+
+const MAX_DIM = 1280; // kích thước cạnh dài tối đa sau khi nén, đủ rõ để xem trên điện thoại/máy tính.
+const TARGET_BYTES = 1.2 * 1024 * 1024; // mục tiêu dung lượng sau nén — đỡ tốn chỗ lưu trữ của web.
 
 function fmtTime(s: string) {
   const d = new Date(s);
@@ -13,12 +17,45 @@ function fmtTime(s: string) {
     : d.toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
+// Nén ảnh ngay trên trình duyệt trước khi tải lên, để đỡ tốn dung lượng lưu trữ của web.
+// Ảnh GIF động được giữ nguyên (nén lại sẽ làm mất hoạt ảnh), chỉ chặn nếu quá nặng.
+async function compressImage(file: File): Promise<File> {
+  if (file.type === 'image/gif') {
+    if (file.size > 6 * 1024 * 1024) throw new Error('GIF quá lớn (tối đa 6MB).');
+    return file;
+  }
+  const bitmap = await createImageBitmap(file);
+  let { width, height } = bitmap;
+  if (width > MAX_DIM || height > MAX_DIM) {
+    const scale = MAX_DIM / Math.max(width, height);
+    width = Math.round(width * scale);
+    height = Math.round(height * scale);
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return file;
+  ctx.drawImage(bitmap, 0, 0, width, height);
+
+  let quality = 0.78;
+  let blob: Blob | null = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+  while (blob && blob.size > TARGET_BYTES && quality > 0.35) {
+    quality -= 0.15;
+    blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+  }
+  if (!blob) return file;
+  return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
+}
+
 export default function ChatClient({
-  initialMessages, currentUserId, currentDisplayName, isStaff,
+  initialMessages, currentUserId, currentDisplayName, currentRawNickname, currentEmail, isStaff,
 }: {
   initialMessages: ChatMessage[];
   currentUserId: string;
   currentDisplayName: string;
+  currentRawNickname: string;
+  currentEmail: string;
   isStaff: boolean;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
@@ -35,6 +72,16 @@ export default function ChatClient({
   const [searchQuery, setSearchQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<ChatMessage[] | null>(null);
+
+  const [displayName, setDisplayName] = useState(currentDisplayName);
+  const [editingName, setEditingName] = useState(false);
+  const [nameInput, setNameInput] = useState(currentRawNickname);
+  const [nameSaving, setNameSaving] = useState(false);
+
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const supabase = useMemo(() => createClient(), []);
@@ -72,15 +119,54 @@ export default function ChatClient({
     if (!searchResults) bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, searchResults]);
 
+  function pickImage(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    if (!f.type.startsWith('image/')) {
+      setError('Vui lòng chọn một tệp ảnh.');
+      return;
+    }
+    setError('');
+    setImageFile(f);
+    setImagePreview(URL.createObjectURL(f));
+  }
+
+  function clearImage() {
+    setImageFile(null);
+    if (imagePreview) URL.revokeObjectURL(imagePreview);
+    setImagePreview('');
+  }
+
   async function send() {
     const content = text.trim();
-    if (!content || sending) return;
+    if (!content && !imageFile) return;
+    if (sending || uploadingImage) return;
     setSending(true);
     setError('');
+
+    let image_url: string | null = null;
+    if (imageFile) {
+      setUploadingImage(true);
+      try {
+        const compressed = await compressImage(imageFile);
+        const fd = new FormData();
+        fd.append('image', compressed);
+        image_url = await uploadChatImage(fd);
+      } catch (e) {
+        setUploadingImage(false);
+        setSending(false);
+        setError(e instanceof Error ? e.message : 'Gửi ảnh thất bại, thử lại nhé.');
+        return;
+      }
+      setUploadingImage(false);
+    }
+
     const { error: insertError } = await supabase.from('chat_messages').insert({
       sender_id: currentUserId,
-      sender_name: currentDisplayName,
+      sender_name: displayName,
       content,
+      image_url,
     });
     setSending(false);
     if (insertError) {
@@ -88,6 +174,23 @@ export default function ChatClient({
       return;
     }
     setText('');
+    clearImage();
+  }
+
+  async function saveName() {
+    setNameSaving(true);
+    setError('');
+    try {
+      const fd = new FormData();
+      fd.append('display_name', nameInput);
+      const saved = await updateMyDisplayName(fd);
+      setDisplayName(saved || currentEmail || 'Thành viên');
+      setNameInput(saved);
+      setEditingName(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Đổi biệt danh thất bại, thử lại nhé.');
+    }
+    setNameSaving(false);
   }
 
   function canDelete(m: ChatMessage) {
@@ -197,11 +300,25 @@ export default function ChatClient({
               onChange={() => toggleSelected(m.id)}
             />
           )}
-          <div
-            className={`max-w-[75vw] sm:max-w-[60%] rounded-2xl px-3.5 py-2 text-sm whitespace-pre-wrap break-words
-              ${mine ? 'bg-navy text-white rounded-br-sm' : 'bg-black/5 text-ink rounded-bl-sm'}`}
-          >
-            {m.content}
+          <div className={`flex flex-col gap-1 max-w-[75vw] sm:max-w-[60%] ${mine ? 'items-end' : 'items-start'}`}>
+            {m.image_url && (
+              <a href={m.image_url} target="_blank" rel="noopener noreferrer">
+                {/* ảnh đã nén nhỏ gọn ở phía trình duyệt trước khi tải lên */}
+                <img
+                  src={m.image_url}
+                  alt="Ảnh gửi trong chat"
+                  className="max-w-[220px] max-h-[220px] rounded-2xl object-cover border border-black/10"
+                />
+              </a>
+            )}
+            {m.content && (
+              <div
+                className={`rounded-2xl px-3.5 py-2 text-sm whitespace-pre-wrap break-words
+                  ${mine ? 'bg-navy text-white rounded-br-sm' : 'bg-black/5 text-ink rounded-bl-sm'}`}
+              >
+                {m.content}
+              </div>
+            )}
           </div>
           {isStaff && !inSearch && (
             <button
@@ -222,7 +339,12 @@ export default function ChatClient({
   return (
     <div className="flex flex-col gap-3 h-[calc(100vh-180px)] min-h-[420px]">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-extrabold text-lg">Phòng chat chung</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="font-extrabold text-lg">Phòng chat chung</h1>
+          <button type="button" className="btn btn-sm" onClick={() => setEditingName((v) => !v)}>
+            ✏️ Biệt danh
+          </button>
+        </div>
         <div className="flex items-center gap-1.5 flex-wrap">
           <span className={`badge ${online ? 'badge-info' : 'badge-muted'}`}>
             {online ? '● Đang kết nối' : '○ Đang kết nối lại…'}
@@ -250,6 +372,24 @@ export default function ChatClient({
           )}
         </div>
       </div>
+
+      {editingName && (
+        <div className="flex items-center gap-2 bg-black/5 rounded-xl px-3 py-2">
+          <input
+            className="flex-1 rounded-lg border border-black/15 px-3 py-1.5 text-sm bg-white"
+            placeholder="Biệt danh hiển thị trong chat (để trống = dùng email)"
+            value={nameInput}
+            maxLength={30}
+            onChange={(e) => setNameInput(e.target.value)}
+          />
+          <button type="button" className="btn btn-sm btn-primary" disabled={nameSaving} onClick={saveName}>
+            {nameSaving ? 'Đang lưu…' : 'Lưu'}
+          </button>
+          <button type="button" className="btn btn-sm" onClick={() => { setEditingName(false); setNameInput(currentRawNickname); }}>
+            Hủy
+          </button>
+        </div>
+      )}
 
       {searchOpen && (
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); runSearch(); }}>
@@ -286,7 +426,7 @@ export default function ChatClient({
           <span className="text-xs font-bold text-warn">📌 Tin nhắn đã ghim</span>
           {pinnedMessages.map((m) => (
             <div key={m.id} className="flex items-start justify-between gap-2 text-sm">
-              <span><b className="font-semibold">{m.sender_name}:</b> {m.content}</span>
+              <span><b className="font-semibold">{m.sender_name}:</b> {m.content || '[Hình ảnh]'}</span>
               {isStaff && (
                 <button type="button" className="text-xs text-ink/50 hover:text-ink flex-none" onClick={() => togglePin(m)}>
                   Bỏ ghim
@@ -317,10 +457,33 @@ export default function ChatClient({
 
       {error && <p className="text-sm text-danger">{error}</p>}
 
+      {imagePreview && (
+        <div className="flex items-center gap-2 bg-black/5 rounded-xl px-3 py-2 no-print">
+          <img src={imagePreview} alt="Ảnh sắp gửi" className="w-14 h-14 object-cover rounded-lg border border-black/10" />
+          <span className="text-xs text-ink/50 flex-1">Ảnh đã chọn — sẽ được nén trước khi gửi</span>
+          <button type="button" className="btn btn-sm" onClick={clearImage}>Bỏ ảnh</button>
+        </div>
+      )}
+
       <form
         className="flex gap-2 no-print"
         onSubmit={(e) => { e.preventDefault(); send(); }}
       >
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={pickImage}
+        />
+        <button
+          type="button"
+          className="btn flex-none"
+          title="Gửi ảnh / meme"
+          onClick={() => fileInputRef.current?.click()}
+        >
+          🖼️
+        </button>
         <textarea
           className="flex-1 rounded-xl border border-black/15 px-3 py-2 text-sm resize-none"
           rows={1}
@@ -334,8 +497,12 @@ export default function ChatClient({
             }
           }}
         />
-        <button type="submit" className="btn btn-primary flex-none" disabled={sending || !text.trim()}>
-          {sending ? 'Đang gửi…' : 'Gửi'}
+        <button
+          type="submit"
+          className="btn btn-primary flex-none"
+          disabled={sending || uploadingImage || (!text.trim() && !imageFile)}
+        >
+          {uploadingImage ? 'Đang nén ảnh…' : sending ? 'Đang gửi…' : 'Gửi'}
         </button>
       </form>
     </div>

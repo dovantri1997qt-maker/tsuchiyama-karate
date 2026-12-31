@@ -140,4 +140,5 @@ export type ChatMessage = {
   content: string;
   created_at: string;
   pinned: boolean;
+  image_url: string | null;
 };

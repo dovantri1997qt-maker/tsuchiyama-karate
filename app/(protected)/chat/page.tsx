@@ -31,6 +31,8 @@ export default async function ChatPage() {
       initialMessages={initialMessages}
       currentUserId={session!.userId}
       currentDisplayName={session!.profile.display_name || session!.profile.email || 'Thành viên'}
+      currentRawNickname={session!.profile.display_name || ''}
+      currentEmail={session!.profile.email || ''}
       isStaff={isStaff(session!.profile.role)}
     />
   );

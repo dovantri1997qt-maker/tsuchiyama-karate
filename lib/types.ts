@@ -199,3 +199,11 @@ export type DirectMessage = {
   created_at: string;
   read_at: string | null;
 };
+
+/** 1 mốc "đã ẩn cuộc trò chuyện tới thời điểm này" của CHÍNH user_id — giống Zalo/Messenger: chỉ ẩn
+ * khỏi màn hình của người đó, không đụng tới tin nhắn thật trong database, nên người kia không bị
+ * ảnh hưởng gì. */
+export type DmClear = {
+  other_user_id: string;
+  cleared_before: string;
+};

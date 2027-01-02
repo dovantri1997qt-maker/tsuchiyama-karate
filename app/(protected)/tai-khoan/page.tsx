@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getSessionProfile, isAdmin, isStaff } from '@/lib/auth';
 import { fmtDateVN } from '@/lib/format';
-import { BELT_COLOR, type Member, type DirectMessage, type PublicProfile, type Profile, type Presence } from '@/lib/types';
+import { BELT_COLOR, type Member, type DirectMessage, type DmClear, type PublicProfile, type Profile, type Presence } from '@/lib/types';
 import { getOnlineAccounts } from '@/app/actions-presence';
 import SelfServiceForms from './SelfServiceForms';
 import MyProfileForm from './MyProfileForm';
@@ -42,13 +42,16 @@ export default async function TaiKhoanPage() {
   }
 
   // Gộp luôn "Tin nhắn" vào trang Tài khoản cho gọn menu, thay vì 1 trang riêng.
-  const [{ data: dmMessages }, { data: dmContacts }] = await Promise.all([
+  // dmClears = các cuộc trò chuyện mình đã tự ẩn (kiểu Zalo/Messenger) — dùng để lọc khỏi danh sách
+  // hiển thị; KHÔNG lọc khỏi dmMessages (usage/dung lượng hộp thư vẫn phải tính đủ mọi tin nhắn thật).
+  const [{ data: dmMessages }, { data: dmContacts }, { data: dmClears }] = await Promise.all([
     supabase
       .from('direct_messages')
       .select('*')
       .or(`sender_id.eq.${session!.userId},recipient_id.eq.${session!.userId}`)
       .order('created_at', { ascending: false }),
     supabase.from('profiles_public').select('*').neq('id', session!.userId).order('display_name'),
+    supabase.from('dm_clears').select('other_user_id, cleared_before').eq('user_id', session!.userId),
   ]);
 
   // Quản trị tài khoản đăng nhập — gộp vào cuối trang này, chỉ fetch khi là admin.
@@ -88,6 +91,7 @@ export default async function TaiKhoanPage() {
           myUserId={session!.userId}
           messages={(dmMessages as DirectMessage[] | null) || []}
           contacts={(dmContacts as PublicProfile[] | null) || []}
+          clears={(dmClears as DmClear[] | null) || []}
         />
       </section>
 

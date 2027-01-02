@@ -3,10 +3,10 @@
 import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { DirectMessage, PublicProfile } from '@/lib/types';
+import type { DirectMessage, DmClear, PublicProfile } from '@/lib/types';
 import { normalizeSearch } from '@/lib/format';
 import { DM_MESSAGE_LIMIT } from '@/lib/dmLimit';
-import { clearAllDirectMessages, clearConversationsWithUsers } from '../tin-nhan/actions';
+import { clearAllDirectMessages, clearConversationsForMe } from '../tin-nhan/actions';
 
 const INBOX_INITIAL_PAGE_SIZE = 5;
 const INBOX_MORE_PAGE_SIZE = 10;
@@ -28,8 +28,8 @@ type Conversation = {
 };
 
 export default function InboxClient({
-  myUserId, messages, contacts,
-}: { myUserId: string; messages: DirectMessage[]; contacts: PublicProfile[] }) {
+  myUserId, messages, contacts, clears,
+}: { myUserId: string; messages: DirectMessage[]; contacts: PublicProfile[]; clears: DmClear[] }) {
   const router = useRouter();
   const [showPicker, setShowPicker] = useState(false);
   const [pickerQuery, setPickerQuery] = useState('');
@@ -73,11 +73,22 @@ export default function InboxClient({
     return m;
   }, [contacts]);
 
+  const clearedBeforeMap = useMemo(() => {
+    const map = new Map<string, string>();
+    clears.forEach((c) => map.set(c.other_user_id, c.cleared_before));
+    return map;
+  }, [clears]);
+
   // messages đã sắp xếp mới nhất trước → tin đầu tiên gặp của mỗi "người kia" chính là tin mới nhất.
+  // Tin đã bị chính mình "xóa cuộc trò chuyện" (ẩn tới 1 mốc thời gian, kiểu Zalo/Messenger) thì bỏ qua
+  // ở ĐÂY — CHỈ ảnh hưởng danh sách hiển thị, không đụng tới "usage" (dung lượng hộp thư) ở trên, vì
+  // tin nhắn đó vẫn còn nguyên trong database, chỉ là ẩn khỏi màn hình của mình.
   const conversations = useMemo(() => {
     const map = new Map<string, Conversation>();
     for (const m of messages) {
       const otherId = m.sender_id === myUserId ? m.recipient_id : m.sender_id;
+      const clearedBefore = clearedBeforeMap.get(otherId);
+      if (clearedBefore && m.created_at <= clearedBefore) continue;
       const isUnreadToMe = m.recipient_id === myUserId && !m.read_at;
       const existing = map.get(otherId);
       if (!existing) {
@@ -87,7 +98,7 @@ export default function InboxClient({
       }
     }
     return Array.from(map.values());
-  }, [messages, myUserId]);
+  }, [messages, myUserId, clearedBeforeMap]);
 
   const filteredContacts = useMemo(() => {
     const needle = normalizeSearch(pickerQuery).trim();
@@ -111,10 +122,10 @@ export default function InboxClient({
 
   const handleDeleteOne = (otherId: string, name: string) =>
     start(async () => {
-      if (!confirm(`Xóa toàn bộ tin nhắn với ${name}? Không thể hoàn tác.`)) return;
+      if (!confirm(`Xóa cuộc trò chuyện với ${name}? Cuộc trò chuyện sẽ biến mất khỏi hộp thư của bạn (${name} không bị ảnh hưởng gì, vẫn thấy đầy đủ như cũ).`)) return;
       setClearError('');
       try {
-        await clearConversationsWithUsers([otherId]);
+        await clearConversationsForMe([otherId]);
       } catch (e: any) {
         setClearError(e.message || 'Có lỗi xảy ra.');
       }
@@ -123,10 +134,10 @@ export default function InboxClient({
   const handleDeleteSelected = () =>
     start(async () => {
       if (!selectedIds.size) return;
-      if (!confirm(`Xóa toàn bộ tin nhắn với ${selectedIds.size} người đã chọn? Không thể hoàn tác.`)) return;
+      if (!confirm(`Xóa ${selectedIds.size} cuộc trò chuyện đã chọn? Chỉ biến mất khỏi hộp thư của bạn, những người kia không bị ảnh hưởng gì.`)) return;
       setClearError('');
       try {
-        await clearConversationsWithUsers(Array.from(selectedIds));
+        await clearConversationsForMe(Array.from(selectedIds));
         setSelectedIds(new Set());
         setSelectMode(false);
       } catch (e: any) {
@@ -263,7 +274,7 @@ export default function InboxClient({
                 {!selectMode && (
                   <button
                     type="button"
-                    title={`Xóa toàn bộ tin nhắn với ${name}`}
+                    title={`Xóa cuộc trò chuyện với ${name} (chỉ ẩn khỏi hộp thư của bạn)`}
                     className="flex-none text-danger opacity-60 hover:opacity-100 transition px-1"
                     disabled={pending}
                     onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleDeleteOne(c.otherId, name); }}

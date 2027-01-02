@@ -22,18 +22,30 @@ export default async function ThreadPage({ params }: { params: { userId: string 
   if (params.userId === session.userId) notFound();
 
   const supabase = createClient();
-  // Chỉ tải sẵn DM_INITIAL_PAGE_SIZE tin GẦN NHẤT (lấy theo thứ tự mới→cũ rồi đảo lại) để trang mở
-  // nhanh dù lịch sử trò chuyện dài bao lâu — tin cũ hơn tải thêm bằng nút "Tải thêm tin cũ hơn".
-  const [{ data: other }, { data: recentDesc }] = await Promise.all([
+  // clearRow = mốc mình đã tự "xóa cuộc trò chuyện" này (nếu có, kiểu Zalo/Messenger) — chỉ hiện tin
+  // nhắn SAU mốc đó, để cuộc trò chuyện thật sự "trống" cho tới khi người kia nhắn tiếp.
+  const [{ data: other }, { data: clearRow }] = await Promise.all([
     supabase.from('profiles_public').select('*').eq('id', params.userId).maybeSingle(),
     supabase
-      .from('direct_messages')
-      .select('*')
-      .or(`and(sender_id.eq.${session.userId},recipient_id.eq.${params.userId}),and(sender_id.eq.${params.userId},recipient_id.eq.${session.userId})`)
-      .order('created_at', { ascending: false })
-      .limit(DM_INITIAL_PAGE_SIZE),
+      .from('dm_clears')
+      .select('cleared_before')
+      .eq('user_id', session.userId)
+      .eq('other_user_id', params.userId)
+      .maybeSingle(),
   ]);
   if (!other) notFound();
+  const clearedBefore = clearRow?.cleared_before || null;
+
+  // Chỉ tải sẵn DM_INITIAL_PAGE_SIZE tin GẦN NHẤT (lấy theo thứ tự mới→cũ rồi đảo lại) để trang mở
+  // nhanh dù lịch sử trò chuyện dài bao lâu — tin cũ hơn tải thêm bằng nút "Tải thêm tin cũ hơn".
+  let recentQuery = supabase
+    .from('direct_messages')
+    .select('*')
+    .or(`and(sender_id.eq.${session.userId},recipient_id.eq.${params.userId}),and(sender_id.eq.${params.userId},recipient_id.eq.${session.userId})`)
+    .order('created_at', { ascending: false })
+    .limit(DM_INITIAL_PAGE_SIZE);
+  if (clearedBefore) recentQuery = recentQuery.gt('created_at', clearedBefore);
+  const { data: recentDesc } = await recentQuery;
 
   const messages = ((recentDesc as DirectMessage[] | null) || []).slice().reverse();
   // Nếu tải đủ đúng 1 trang thì TẠM coi là có thể còn tin cũ hơn — bấm "Tải thêm" mà hết thật thì
@@ -51,6 +63,7 @@ export default async function ThreadPage({ params }: { params: { userId: string 
         other={other as PublicProfile}
         initialMessages={messages}
         initialHasMoreOlder={hasMoreOlder}
+        clearedBefore={clearedBefore}
       />
     </div>
   );

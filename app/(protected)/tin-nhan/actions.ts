@@ -142,21 +142,34 @@ export async function deleteManyDirectMessages(ids: string[], otherUserId: strin
   revalidatePath('/tai-khoan');
 }
 
-/** Xóa TOÀN BỘ tin nhắn với 1 hoặc nhiều người cụ thể (mỗi người = 1 cuộc trò chuyện) — dùng ở danh
- * sách hộp thư (trang Tài khoản) để xóa nhanh cả (các) cuộc trò chuyện mà không cần mở vào xem từng
- * tin. Không đụng tới các cuộc trò chuyện khác không được chọn. */
-export async function clearConversationsWithUsers(otherUserIds: string[]) {
+/** "Xóa cuộc trò chuyện" kiểu Zalo/Messenger — dùng ở danh sách hộp thư (trang Tài khoản) để ẩn nhanh
+ * 1 hoặc nhiều cuộc trò chuyện. CHỈ ẨN KHỎI MÀN HÌNH CỦA CHÍNH MÌNH — không xóa tin nhắn thật nào
+ * trong database, nên người kia hoàn toàn không bị ảnh hưởng, vẫn thấy đầy đủ lịch sử như cũ. Nếu
+ * người kia nhắn tiếp sau thời điểm này, cuộc trò chuyện sẽ tự hiện lại (chỉ với tin nhắn mới).
+ * Lưu ý: KHÔNG giải phóng dung lượng hộp thư (tin nhắn vẫn còn, chỉ là ẩn đi) — muốn giải phóng
+ * dung lượng thật sự thì dùng "Xóa tất cả tin nhắn" (khi hộp thư đầy) hoặc xóa từng tin đã gửi. */
+export async function clearConversationsForMe(otherUserIds: string[]) {
   const session = await getSessionProfile();
   if (!session) throw new Error('Vui lòng đăng nhập.');
   const ids = Array.from(new Set(otherUserIds.filter(Boolean)));
   if (!ids.length) return;
   const supabase = createClient();
-  const orClauses = ids
-    .map((id) => `and(sender_id.eq.${session.userId},recipient_id.eq.${id}),and(sender_id.eq.${id},recipient_id.eq.${session.userId})`)
-    .join(',');
-  const { data: deleted, error } = await supabase.from('direct_messages').delete().or(orClauses).select('image_url');
-  if (error) throw new Error('Không thể xóa (các) cuộc trò chuyện đã chọn.');
-  await deleteMediaByPublicUrls((deleted || []).map((r) => r.image_url));
+  const now = new Date().toISOString();
+
+  // Đánh dấu luôn các tin chưa đọc từ (các) người này là đã đọc — tránh còn sót "còn N tin chưa đọc"
+  // cho những tin đã bị ẩn khỏi màn hình (không ai nhìn thấy để mà "đọc" nữa).
+  await supabase
+    .from('direct_messages')
+    .update({ read_at: now })
+    .eq('recipient_id', session.userId)
+    .in('sender_id', ids)
+    .is('read_at', null);
+
+  const { error } = await supabase.from('dm_clears').upsert(
+    ids.map((otherId) => ({ user_id: session.userId, other_user_id: otherId, cleared_before: now, updated_at: now })),
+    { onConflict: 'user_id,other_user_id' }
+  );
+  if (error) throw new Error('Không thể ẩn (các) cuộc trò chuyện đã chọn.');
   revalidatePath('/tai-khoan');
   ids.forEach((id) => revalidatePath(`/tin-nhan/${id}`));
 }

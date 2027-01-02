@@ -20,8 +20,17 @@ function fmtTime(s: string) {
 
 /** 1 cuộc trò chuyện riêng với "other" — tin nhắn hiển thị theo thời gian thực. */
 export default function ThreadClient({
-  myUserId, other, initialMessages, initialHasMoreOlder,
-}: { myUserId: string; other: PublicProfile; initialMessages: DirectMessage[]; initialHasMoreOlder: boolean }) {
+  myUserId, other, initialMessages, initialHasMoreOlder, clearedBefore,
+}: {
+  myUserId: string;
+  other: PublicProfile;
+  initialMessages: DirectMessage[];
+  initialHasMoreOlder: boolean;
+  /** Mốc mình đã tự "xóa cuộc trò chuyện" này (nếu có) — không tải lại tin nhắn từ trước mốc này nữa,
+   * dù bấm "Tải thêm tin cũ hơn" (giống Zalo/Messenger: cuộc trò chuyện đã xóa thì không mở lại được
+   * phần lịch sử cũ, chỉ tiếp tục từ tin nhắn mới). */
+  clearedBefore: string | null;
+}) {
   const [messages, setMessages] = useState<DirectMessage[]>(initialMessages);
   const [text, setText] = useState('');
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -61,7 +70,7 @@ export default function ThreadClient({
     try {
       const supabase = createClient();
       const oldest = messages[0];
-      const { data, error: loadErr } = await supabase
+      let q = supabase
         .from('direct_messages')
         .select('*')
         .or(
@@ -70,6 +79,8 @@ export default function ThreadClient({
         .lt('created_at', oldest.created_at)
         .order('created_at', { ascending: false })
         .limit(DM_OLDER_PAGE_SIZE);
+      if (clearedBefore) q = q.gt('created_at', clearedBefore);
+      const { data, error: loadErr } = await q;
       if (loadErr) throw new Error(loadErr.message);
       const older = ((data as DirectMessage[]) || []).slice().reverse();
       setHasMoreOlder(older.length === DM_OLDER_PAGE_SIZE);

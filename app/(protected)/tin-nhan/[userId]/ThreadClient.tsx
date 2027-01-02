@@ -95,7 +95,12 @@ export default function ThreadClient({
         const fd = new FormData();
         fd.set('content', content);
         if (imageFile) fd.set('image', imageFile);
-        await sendDirectMessage(other.id, fd);
+        const sent = await sendDirectMessage(other.id, fd);
+        // Hiện ngay tin nhắn vừa gửi — không chờ kênh Realtime báo về (có thể chậm/không ổn định).
+        // Nếu Realtime vẫn báo về sau đó, điều kiện "đã có id này chưa" ở trên sẽ tự bỏ qua, tránh trùng.
+        if (sent) {
+          setMessages((cur) => (cur.some((m) => m.id === sent.id) ? cur : [...cur, sent as DirectMessage]));
+        }
         setText('');
         clearImage();
       } catch (e: any) {

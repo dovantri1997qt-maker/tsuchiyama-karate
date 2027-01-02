@@ -49,11 +49,17 @@ export async function sendDirectMessage(recipientId: string, formData: FormData)
   }
 
   // sender_id được trigger set_dm_sender() tự gán từ phiên đăng nhập ở server.
-  const { error } = await supabase.from('direct_messages').insert({
-    recipient_id: recipientId,
-    content: content || '',
-    image_url,
-  });
+  // .select().single() để lấy lại đúng dòng vừa lưu — trả về cho client hiện ngay lập tức,
+  // không phải chờ/phụ thuộc vào kênh Realtime (vốn có thể chậm hoặc không ổn định).
+  const { data: inserted, error } = await supabase
+    .from('direct_messages')
+    .insert({
+      recipient_id: recipientId,
+      content: content || '',
+      image_url,
+    })
+    .select()
+    .single();
   if (error) throw new Error(error.message);
   revalidatePath('/tai-khoan');
   revalidatePath(`/tin-nhan/${recipientId}`);
@@ -70,6 +76,8 @@ export async function sendDirectMessage(recipientId: string, formData: FormData)
       url: `/tin-nhan/${session.userId}`,
     })
   );
+
+  return inserted;
 }
 
 /** Đánh dấu đã đọc toàn bộ tin nhắn của 1 cuộc trò chuyện (tin do người kia gửi cho mình). */

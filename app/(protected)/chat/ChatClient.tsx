@@ -131,16 +131,26 @@ export default function ChatClient({
       setUploadingImage(false);
     }
 
-    const { error: insertError } = await supabase.from('chat_messages').insert({
-      sender_id: currentUserId,
-      sender_name: displayName,
-      content,
-      image_url,
-    });
+    // .select().single() để lấy lại đúng dòng vừa lưu — hiện ngay lập tức cho người gửi,
+    // không phải chờ/phụ thuộc vào kênh Realtime (vốn có thể chậm hoặc không ổn định).
+    const { data: inserted, error: insertError } = await supabase
+      .from('chat_messages')
+      .insert({
+        sender_id: currentUserId,
+        sender_name: displayName,
+        content,
+        image_url,
+      })
+      .select()
+      .single();
     setSending(false);
     if (insertError) {
       setError('Gửi tin nhắn thất bại, thử lại nhé.');
       return;
+    }
+    if (inserted) {
+      const row = inserted as ChatMessage;
+      setMessages((prev) => (prev.some((m) => m.id === row.id) ? prev : [...prev, row]));
     }
     setText('');
     clearImage();

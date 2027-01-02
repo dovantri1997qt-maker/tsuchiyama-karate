@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getSessionProfile } from '@/lib/auth';
 import type { PostBlock } from '@/lib/types';
 import { revalidatePath } from 'next/cache';
+import { sendPushToUsers } from '@/lib/push';
 
 /** Đăng bài mới lên Bảng tin — bất kỳ tài khoản nào đã đăng nhập (không riêng admin/HLV).
  * Nội dung dạng "blocks" (nhiều đoạn văn/ảnh theo thứ tự kéo-thả), giống trang Hoạt động.
@@ -46,14 +47,22 @@ export async function createNewsfeedPost(formData: FormData) {
 
   // author_id/author_name được trigger set_newsfeed_author() tự gán từ phiên đăng nhập ở server.
   const supabase = createClient();
-  const { error } = await supabase.from('newsfeed_posts').insert({
-    title,
-    body: firstText,
-    image_url: firstImageUrl,
-    blocks,
-  });
+  const { data: inserted, error } = await supabase
+    .from('newsfeed_posts')
+    .insert({ title, body: firstText, image_url: firstImageUrl, blocks })
+    .select('id')
+    .single();
   if (error) throw new Error(error.message);
   revalidatePath('/newsfeed');
+
+  // Báo cho mọi tài khoản khác (trừ người vừa đăng) biết có bài mới trên Bảng tin.
+  const { data: others } = await admin.from('profiles').select('id').neq('id', session.userId);
+  if (others?.length) {
+    await sendPushToUsers(
+      others.map((p) => p.id),
+      { title: 'Bài viết mới trên Bảng tin', body: title, url: `/newsfeed/${inserted.id}` }
+    );
+  }
 }
 
 /** Xoá bài — RLS chỉ cho phép chủ bài hoặc admin/HLV; người khác sẽ bị chặn ở tầng Supabase. */

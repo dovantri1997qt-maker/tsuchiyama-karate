@@ -10,6 +10,8 @@ import SelfServiceForms from './SelfServiceForms';
 import MyProfileForm from './MyProfileForm';
 import InboxClient from './InboxClient';
 import AdminAccountsPanel from './AdminAccountsPanel';
+import NotificationSettings from './NotificationSettings';
+import { hasAnyPushSubscription } from './push-actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +29,7 @@ export default async function TaiKhoanPage() {
   const staff = isStaff(session!.profile.role);
 
   const supabase = createClient();
+  const pushEnabled = await hasAnyPushSubscription();
 
   let myMember: Member | null = null;
   if (!staff && session!.profile.member_id) {
@@ -77,6 +80,8 @@ export default async function TaiKhoanPage() {
           {admin ? 'Quản trị viên' : staff ? 'Huấn luyện viên' : 'Thành viên'}
         </p>
       </div>
+
+      <NotificationSettings initiallyOn={pushEnabled} />
 
       <section className="card flex flex-col gap-3">
         <InboxClient

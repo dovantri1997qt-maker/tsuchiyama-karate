@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getSessionProfile } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { DM_MESSAGE_LIMIT } from '@/lib/dmLimit';
+import { sendPushToUser } from '@/lib/push';
 
 const MAX_IMAGE_BYTES = 6 * 1024 * 1024; // ảnh đã nén ở trình duyệt nên thường nhỏ hơn nhiều.
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
@@ -55,6 +56,13 @@ export async function sendDirectMessage(recipientId: string, formData: FormData)
   if (error) throw new Error(error.message);
   revalidatePath('/tai-khoan');
   revalidatePath(`/tin-nhan/${recipientId}`);
+
+  const senderName = session.profile.display_name || 'Một thành viên';
+  await sendPushToUser(recipientId, {
+    title: `Tin nhắn mới từ ${senderName}`,
+    body: content ? content.slice(0, 120) : 'Đã gửi một ảnh',
+    url: `/tin-nhan/${session.userId}`,
+  });
 }
 
 /** Đánh dấu đã đọc toàn bộ tin nhắn của 1 cuộc trò chuyện (tin do người kia gửi cho mình). */

@@ -18,9 +18,11 @@ function ensureConfigured() {
     webpush.setVapidDetails(SUBJECT, PUBLIC_KEY, PRIVATE_KEY);
     configured = true;
     return true;
-  } catch {
+  } catch (err) {
     // Khóa VAPID sai định dạng (copy thiếu ký tự, dán nhầm...) — không để lỗi này làm sập
     // hành động chính (gửi tin nhắn, đăng bài). Chỉ coi như "chưa bật được thông báo".
+    // Vẫn log ra để xem được trong Vercel → Deployments → Functions → Logs khi cần tìm nguyên nhân.
+    console.error('[push] setVapidDetails thất bại — kiểm tra lại 3 biến môi trường VAPID ở Vercel:', err);
     configFailed = true;
     return false;
   }
@@ -33,12 +35,19 @@ export type PushPayload = { title: string; body: string; url?: string };
  * thì chỉ bỏ qua, không được làm hỏng hành động chính (gửi tin nhắn, đăng bài...). */
 export async function sendPushToUser(userId: string, payload: PushPayload): Promise<void> {
   try {
-    if (!ensureConfigured()) return;
+    if (!ensureConfigured()) {
+      console.error('[push] Bỏ qua gửi thông báo — VAPID chưa cấu hình được (thiếu biến môi trường hoặc key sai định dạng).');
+      return;
+    }
     const admin = createAdminClient();
-    const { data: subs } = await admin
+    const { data: subs, error: fetchErr } = await admin
       .from('push_subscriptions')
       .select('id, endpoint, p256dh, auth')
       .eq('user_id', userId);
+    if (fetchErr) {
+      console.error('[push] Không đọc được push_subscriptions:', fetchErr.message);
+      return;
+    }
     if (!subs || !subs.length) return;
 
     await Promise.all(
@@ -52,12 +61,16 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
           // 404/410 = trình duyệt đã huỷ đăng ký (gỡ app, đổi máy...) — dọn luôn bản ghi cũ.
           if (err?.statusCode === 404 || err?.statusCode === 410) {
             await admin.from('push_subscriptions').delete().eq('id', sub.id);
+          } else {
+            // Log đầy đủ để xem trong Vercel Logs — ví dụ 400 (VAPID/endpoint sai), 413 (payload quá lớn)...
+            console.error(`[push] Gửi thất bại tới ${sub.endpoint.slice(0, 60)}… — status=${err?.statusCode}`, err?.body || err?.message || err);
           }
         }
       })
     );
-  } catch {
-    // best-effort: không để lỗi gửi thông báo ảnh hưởng hành động chính.
+  } catch (err) {
+    // best-effort: không để lỗi gửi thông báo ảnh hưởng hành động chính — nhưng vẫn log lại.
+    console.error('[push] Lỗi không mong đợi khi gửi thông báo đẩy:', err);
   }
 }
 

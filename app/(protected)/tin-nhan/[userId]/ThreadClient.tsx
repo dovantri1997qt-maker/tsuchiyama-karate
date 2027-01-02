@@ -127,6 +127,13 @@ export default function ThreadClient({
     });
   }
 
+  // Chỉ được chọn/xóa tin nhắn CỦA MÌNH — không bao giờ động tới tin nhắn của đối phương.
+  const myMessageIds = messages.filter((m) => m.sender_id === myUserId).map((m) => m.id);
+
+  function toggleSelectAllMine() {
+    setSelected((cur) => (cur.size === myMessageIds.length ? new Set() : new Set(myMessageIds)));
+  }
+
   const deleteSelected = () =>
     start(async () => {
       if (!selected.size) return;
@@ -157,15 +164,25 @@ export default function ThreadClient({
 
       {selectMode && (
         <div className="flex items-center justify-between gap-2 bg-black/5 rounded-xl px-3 py-2 text-xs">
-          <span>Đã chọn {selected.size} tin nhắn</span>
-          <button
-            type="button"
-            className="btn btn-danger btn-sm"
-            disabled={pending || !selected.size}
-            onClick={deleteSelected}
-          >
-            Xóa đã chọn ({selected.size})
-          </button>
+          <span>Đã chọn {selected.size} tin nhắn (chỉ tin của bạn)</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={!myMessageIds.length}
+              onClick={toggleSelectAllMine}
+            >
+              {selected.size === myMessageIds.length && myMessageIds.length ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger btn-sm"
+              disabled={pending || !selected.size}
+              onClick={deleteSelected}
+            >
+              Xóa đã chọn ({selected.size})
+            </button>
+          </div>
         </div>
       )}
 
@@ -205,14 +222,6 @@ export default function ThreadClient({
                     )}
                   </div>
                 </div>
-                {selectMode && !mine && (
-                  <input
-                    type="checkbox"
-                    className="mt-3"
-                    checked={isChecked}
-                    onChange={() => toggleSelected(m.id)}
-                  />
-                )}
               </div>
             );
           })

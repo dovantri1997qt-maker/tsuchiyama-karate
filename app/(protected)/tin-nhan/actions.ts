@@ -142,6 +142,25 @@ export async function deleteManyDirectMessages(ids: string[], otherUserId: strin
   revalidatePath('/tai-khoan');
 }
 
+/** Xóa TOÀN BỘ tin nhắn với 1 hoặc nhiều người cụ thể (mỗi người = 1 cuộc trò chuyện) — dùng ở danh
+ * sách hộp thư (trang Tài khoản) để xóa nhanh cả (các) cuộc trò chuyện mà không cần mở vào xem từng
+ * tin. Không đụng tới các cuộc trò chuyện khác không được chọn. */
+export async function clearConversationsWithUsers(otherUserIds: string[]) {
+  const session = await getSessionProfile();
+  if (!session) throw new Error('Vui lòng đăng nhập.');
+  const ids = Array.from(new Set(otherUserIds.filter(Boolean)));
+  if (!ids.length) return;
+  const supabase = createClient();
+  const orClauses = ids
+    .map((id) => `and(sender_id.eq.${session.userId},recipient_id.eq.${id}),and(sender_id.eq.${id},recipient_id.eq.${session.userId})`)
+    .join(',');
+  const { data: deleted, error } = await supabase.from('direct_messages').delete().or(orClauses).select('image_url');
+  if (error) throw new Error('Không thể xóa (các) cuộc trò chuyện đã chọn.');
+  await deleteMediaByPublicUrls((deleted || []).map((r) => r.image_url));
+  revalidatePath('/tai-khoan');
+  ids.forEach((id) => revalidatePath(`/tin-nhan/${id}`));
+}
+
 /** Xóa sạch toàn bộ hộp thư (mọi cuộc trò chuyện) của chính mình — dùng khi hộp thư đã đầy. */
 export async function clearAllDirectMessages() {
   const session = await getSessionProfile();

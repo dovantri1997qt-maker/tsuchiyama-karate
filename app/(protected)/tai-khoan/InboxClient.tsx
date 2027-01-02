@@ -6,7 +6,10 @@ import { useRouter } from 'next/navigation';
 import type { DirectMessage, PublicProfile } from '@/lib/types';
 import { normalizeSearch } from '@/lib/format';
 import { DM_MESSAGE_LIMIT } from '@/lib/dmLimit';
-import { clearAllDirectMessages } from '../tin-nhan/actions';
+import { clearAllDirectMessages, clearConversationsWithUsers } from '../tin-nhan/actions';
+
+const INBOX_INITIAL_PAGE_SIZE = 5;
+const INBOX_MORE_PAGE_SIZE = 10;
 
 const ROLE_LABEL: Record<string, string> = { admin: 'Admin', coach: 'HLV', member: 'Thành viên' };
 
@@ -32,6 +35,22 @@ export default function InboxClient({
   const [pickerQuery, setPickerQuery] = useState('');
   const [pending, start] = useTransition();
   const [clearError, setClearError] = useState('');
+  const [visibleCount, setVisibleCount] = useState(INBOX_INITIAL_PAGE_SIZE);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+
+  function toggleSelectMode() {
+    setSelectMode((v) => !v);
+    setSelectedIds(new Set());
+  }
+
+  function toggleSelected(id: string) {
+    setSelectedIds((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
 
   const usage = messages.length;
   const isFull = usage >= DM_MESSAGE_LIMIT;
@@ -84,11 +103,51 @@ export default function InboxClient({
     router.push(`/tin-nhan/${id}`);
   };
 
+  function toggleSelectAllConversations() {
+    setSelectedIds((cur) =>
+      cur.size === conversations.length ? new Set() : new Set(conversations.map((c) => c.otherId))
+    );
+  }
+
+  const handleDeleteOne = (otherId: string, name: string) =>
+    start(async () => {
+      if (!confirm(`Xóa toàn bộ tin nhắn với ${name}? Không thể hoàn tác.`)) return;
+      setClearError('');
+      try {
+        await clearConversationsWithUsers([otherId]);
+      } catch (e: any) {
+        setClearError(e.message || 'Có lỗi xảy ra.');
+      }
+    });
+
+  const handleDeleteSelected = () =>
+    start(async () => {
+      if (!selectedIds.size) return;
+      if (!confirm(`Xóa toàn bộ tin nhắn với ${selectedIds.size} người đã chọn? Không thể hoàn tác.`)) return;
+      setClearError('');
+      try {
+        await clearConversationsWithUsers(Array.from(selectedIds));
+        setSelectedIds(new Set());
+        setSelectMode(false);
+      } catch (e: any) {
+        setClearError(e.message || 'Có lỗi xảy ra.');
+      }
+    });
+
+  const visibleConversations = conversations.slice(0, visibleCount);
+  const hasMoreConversations = conversations.length > visibleCount;
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h2 className="font-bold">✉️ Tin nhắn</h2>
-        <div className="relative">
+        <div className="flex items-center gap-2">
+          {conversations.length > 0 && (
+            <button type="button" className="btn btn-sm" onClick={toggleSelectMode}>
+              {selectMode ? 'Hủy chọn' : 'Chọn nhiều'}
+            </button>
+          )}
+          <div className="relative">
           <button type="button" className="btn btn-primary" onClick={() => setShowPicker((v) => !v)}>
             + Tin nhắn mới
           </button>
@@ -117,8 +176,28 @@ export default function InboxClient({
               )}
             </div>
           )}
+          </div>
         </div>
       </div>
+
+      {selectMode && (
+        <div className="flex items-center justify-between gap-2 bg-black/5 rounded-xl px-3 py-2 text-xs">
+          <span>Đã chọn {selectedIds.size} cuộc trò chuyện</span>
+          <div className="flex items-center gap-2">
+            <button type="button" className="btn btn-sm" disabled={!conversations.length} onClick={toggleSelectAllConversations}>
+              {selectedIds.size === conversations.length && conversations.length ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger btn-sm"
+              disabled={pending || !selectedIds.size}
+              onClick={handleDeleteSelected}
+            >
+              {pending ? 'Đang xóa…' : `Xóa đã chọn (${selectedIds.size})`}
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between text-xs text-ink/50">
@@ -147,18 +226,24 @@ export default function InboxClient({
       {clearError && <p className="text-xs text-danger font-semibold">{clearError}</p>}
 
       <div className="flex flex-col gap-2">
-        {conversations.length ? (
-          conversations.map((c) => {
+        {visibleConversations.length ? (
+          visibleConversations.map((c) => {
             const contact = contactsById.get(c.otherId);
             const name = contact?.display_name || 'Thành viên';
             const preview = c.lastMessage.content || (c.lastMessage.image_url ? '📷 Hình ảnh' : '');
             const mine = c.lastMessage.sender_id === myUserId;
-            return (
-              <Link
-                key={c.otherId}
-                href={`/tin-nhan/${c.otherId}`}
-                className="card flex items-center gap-3 hover:-translate-y-0.5 transition"
-              >
+            const isChecked = selectedIds.has(c.otherId);
+            const row = (
+              <>
+                {selectMode && (
+                  <input
+                    type="checkbox"
+                    className="flex-none"
+                    checked={isChecked}
+                    onChange={() => toggleSelected(c.otherId)}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                )}
                 <div className="w-11 h-11 rounded-full bg-black/5 flex items-center justify-center font-extrabold text-ink/40 flex-none">
                   {name[0] || '?'}
                 </div>
@@ -175,11 +260,50 @@ export default function InboxClient({
                 {c.unreadCount > 0 && (
                   <span className="badge badge-good flex-none">{c.unreadCount}</span>
                 )}
+                {!selectMode && (
+                  <button
+                    type="button"
+                    title={`Xóa toàn bộ tin nhắn với ${name}`}
+                    className="flex-none text-danger opacity-60 hover:opacity-100 transition px-1"
+                    disabled={pending}
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleDeleteOne(c.otherId, name); }}
+                  >
+                    🗑️
+                  </button>
+                )}
+              </>
+            );
+            return selectMode ? (
+              <div
+                key={c.otherId}
+                role="button"
+                tabIndex={0}
+                onClick={() => toggleSelected(c.otherId)}
+                className={`card flex items-center gap-3 cursor-pointer transition ${isChecked ? 'ring-2 ring-navy' : ''}`}
+              >
+                {row}
+              </div>
+            ) : (
+              <Link
+                key={c.otherId}
+                href={`/tin-nhan/${c.otherId}`}
+                className="card flex items-center gap-3 hover:-translate-y-0.5 transition"
+              >
+                {row}
               </Link>
             );
           })
         ) : (
           <div className="card text-center text-ink/50">Chưa có cuộc trò chuyện nào. Bấm &quot;+ Tin nhắn mới&quot; để bắt đầu.</div>
+        )}
+        {hasMoreConversations && (
+          <button
+            type="button"
+            className="btn btn-sm self-center"
+            onClick={() => setVisibleCount((v) => v + INBOX_MORE_PAGE_SIZE)}
+          >
+            Xem thêm ({conversations.length - visibleCount} cuộc trò chuyện còn lại)
+          </button>
         )}
       </div>
     </div>

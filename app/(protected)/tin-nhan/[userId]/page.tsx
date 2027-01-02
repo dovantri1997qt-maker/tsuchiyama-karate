@@ -6,6 +6,7 @@ import type { DirectMessage, PublicProfile } from '@/lib/types';
 import { markThreadRead } from '../actions';
 import ThreadClient from './ThreadClient';
 import type { Metadata } from 'next';
+import { DM_INITIAL_PAGE_SIZE } from '@/lib/dmLimit';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,15 +22,23 @@ export default async function ThreadPage({ params }: { params: { userId: string 
   if (params.userId === session.userId) notFound();
 
   const supabase = createClient();
-  const [{ data: other }, { data: messages }] = await Promise.all([
+  // Chỉ tải sẵn DM_INITIAL_PAGE_SIZE tin GẦN NHẤT (lấy theo thứ tự mới→cũ rồi đảo lại) để trang mở
+  // nhanh dù lịch sử trò chuyện dài bao lâu — tin cũ hơn tải thêm bằng nút "Tải thêm tin cũ hơn".
+  const [{ data: other }, { data: recentDesc }] = await Promise.all([
     supabase.from('profiles_public').select('*').eq('id', params.userId).maybeSingle(),
     supabase
       .from('direct_messages')
       .select('*')
       .or(`and(sender_id.eq.${session.userId},recipient_id.eq.${params.userId}),and(sender_id.eq.${params.userId},recipient_id.eq.${session.userId})`)
-      .order('created_at', { ascending: true }),
+      .order('created_at', { ascending: false })
+      .limit(DM_INITIAL_PAGE_SIZE),
   ]);
   if (!other) notFound();
+
+  const messages = ((recentDesc as DirectMessage[] | null) || []).slice().reverse();
+  // Nếu tải đủ đúng 1 trang thì TẠM coi là có thể còn tin cũ hơn — bấm "Tải thêm" mà hết thật thì
+  // nút sẽ tự ẩn, không cần đếm tổng số tin trước (đỡ thêm 1 truy vấn không cần thiết).
+  const hasMoreOlder = messages.length === DM_INITIAL_PAGE_SIZE;
 
   // Vào xem thread này nghĩa là đã đọc hết tin của người kia gửi cho mình.
   await markThreadRead(params.userId);
@@ -40,7 +49,8 @@ export default async function ThreadPage({ params }: { params: { userId: string 
       <ThreadClient
         myUserId={session.userId}
         other={other as PublicProfile}
-        initialMessages={(messages as DirectMessage[] | null) || []}
+        initialMessages={messages}
+        initialHasMoreOlder={hasMoreOlder}
       />
     </div>
   );

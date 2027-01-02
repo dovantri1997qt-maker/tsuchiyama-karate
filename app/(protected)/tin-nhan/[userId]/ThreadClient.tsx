@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import type { DirectMessage, PublicProfile } from '@/lib/types';
 import { compressImage } from '@/lib/imageCompress';
 import { sendDirectMessage, markThreadRead, deleteDirectMessage, deleteManyDirectMessages } from '../actions';
+import { DM_OLDER_PAGE_SIZE } from '@/lib/dmLimit';
 
 const ROLE_LABEL: Record<string, string> = { admin: 'Admin', coach: 'HLV', member: 'Thành viên' };
 
@@ -19,8 +20,8 @@ function fmtTime(s: string) {
 
 /** 1 cuộc trò chuyện riêng với "other" — tin nhắn hiển thị theo thời gian thực. */
 export default function ThreadClient({
-  myUserId, other, initialMessages,
-}: { myUserId: string; other: PublicProfile; initialMessages: DirectMessage[] }) {
+  myUserId, other, initialMessages, initialHasMoreOlder,
+}: { myUserId: string; other: PublicProfile; initialMessages: DirectMessage[]; initialHasMoreOlder: boolean }) {
   const [messages, setMessages] = useState<DirectMessage[]>(initialMessages);
   const [text, setText] = useState('');
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -30,17 +31,63 @@ export default function ThreadClient({
   const [error, setError] = useState('');
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [hasMoreOlder, setHasMoreOlder] = useState(initialHasMoreOlder);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<DirectMessage[]>(initialMessages);
+  // Khi tải thêm tin CŨ hơn (chèn vào đầu danh sách), không được tự cuộn xuống cuối như khi có
+  // tin MỚI — cờ này báo cho effect cuộn bên dưới biết để bỏ qua đúng 1 lần.
+  const skipAutoScrollRef = useRef(false);
 
   useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
 
   useEffect(() => {
+    if (skipAutoScrollRef.current) {
+      skipAutoScrollRef.current = false;
+      return;
+    }
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length]);
+
+  // Tải thêm 1 trang tin nhắn CŨ hơn (trước tin cũ nhất đang hiển thị), giữ nguyên vị trí cuộn
+  // hiện tại (không để trang tự nhảy lên đầu hay về cuối sau khi chèn thêm tin cũ vào trên).
+  async function loadOlder() {
+    if (loadingOlder || !hasMoreOlder || !messages.length) return;
+    setLoadingOlder(true);
+    try {
+      const supabase = createClient();
+      const oldest = messages[0];
+      const { data, error: loadErr } = await supabase
+        .from('direct_messages')
+        .select('*')
+        .or(
+          `and(sender_id.eq.${myUserId},recipient_id.eq.${other.id}),and(sender_id.eq.${other.id},recipient_id.eq.${myUserId})`
+        )
+        .lt('created_at', oldest.created_at)
+        .order('created_at', { ascending: false })
+        .limit(DM_OLDER_PAGE_SIZE);
+      if (loadErr) throw new Error(loadErr.message);
+      const older = ((data as DirectMessage[]) || []).slice().reverse();
+      setHasMoreOlder(older.length === DM_OLDER_PAGE_SIZE);
+      if (older.length) {
+        const el = listRef.current;
+        const prevScrollHeight = el?.scrollHeight || 0;
+        skipAutoScrollRef.current = true;
+        setMessages((cur) => [...older, ...cur]);
+        requestAnimationFrame(() => {
+          if (el) el.scrollTop = el.scrollHeight - prevScrollHeight;
+        });
+      }
+    } catch (e: any) {
+      setError(e.message || 'Không tải được tin nhắn cũ hơn, thử lại nhé.');
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
 
   useEffect(() => {
     const supabase = createClient();
@@ -221,7 +268,17 @@ export default function ThreadClient({
         </div>
       )}
 
-      <div className="card flex-1 overflow-y-auto flex flex-col gap-2">
+      <div ref={listRef} className="card flex-1 overflow-y-auto flex flex-col gap-2">
+        {hasMoreOlder && (
+          <button
+            type="button"
+            className="btn btn-sm self-center"
+            disabled={loadingOlder}
+            onClick={loadOlder}
+          >
+            {loadingOlder ? 'Đang tải…' : 'Tải thêm tin cũ hơn'}
+          </button>
+        )}
         {messages.length ? (
           messages.map((m) => {
             const mine = m.sender_id === myUserId;

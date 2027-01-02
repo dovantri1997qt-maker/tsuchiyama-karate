@@ -2,13 +2,16 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getSessionProfile, isAdmin } from '@/lib/auth';
+import { getSessionProfile, isAdmin, isStaff } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { deleteMediaByPublicUrls } from '@/lib/storage';
+import { sendPushToUsers } from '@/lib/push';
+import type { ChatMessage } from '@/lib/types';
 
 const MAX_NAME_LEN = 30;
 const MAX_IMAGE_BYTES = 6 * 1024 * 1024; // chốt chặn an toàn — ảnh đã nén ở trình duyệt nên thường nhỏ hơn nhiều.
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const MAX_REMINDER_LEN = 500;
 
 // Cho phép người dùng tự đổi biệt danh hiển thị trong chat (chỉ sửa đúng display_name của chính mình).
 export async function updateMyDisplayName(formData: FormData) {
@@ -73,4 +76,47 @@ export async function deleteAllChatMessages() {
   if (error) throw new Error('Không thể xóa toàn bộ tin nhắn.');
   await deleteMediaByPublicUrls((deleted || []).map((r) => r.image_url));
   revalidatePath('/chat');
+}
+
+/** "Nhắc lịch tập" — chỉ admin/HLV được dùng. Đăng 1 tin nhắn (tự ghim luôn cho dễ thấy) vào phòng
+ * chat chung, ĐỒNG THỜI gửi thông báo đẩy cho TẤT CẢ thành viên khác (kể cả khi họ không mở web lúc
+ * đó) — khác với tin nhắn chat bình thường (không đẩy thông báo, tránh làm phiền vì chat có thể
+ * nhiều tin). Bấm vào thông báo sẽ mở tới phòng chat chung (url: '/chat' trong payload). */
+export async function sendTrainingReminder(content: string): Promise<ChatMessage> {
+  const session = await getSessionProfile();
+  if (!session) throw new Error('Vui lòng đăng nhập.');
+  if (!isStaff(session.profile.role)) throw new Error('Chỉ admin/HLV mới được nhắc lịch tập.');
+
+  const text = content.trim();
+  if (!text) throw new Error('Chưa nhập nội dung nhắc lịch tập.');
+  if (text.length > MAX_REMINDER_LEN) throw new Error(`Nội dung quá dài (tối đa ${MAX_REMINDER_LEN} ký tự).`);
+
+  const supabase = createClient();
+  const { data: inserted, error: insertErr } = await supabase
+    .from('chat_messages')
+    .insert({ content: `🔔 NHẮC LỊCH TẬP\n${text}`, pinned: true })
+    .select()
+    .single();
+  if (insertErr) throw new Error('Gửi lời nhắc thất bại, thử lại nhé.');
+
+  // Gửi thông báo đẩy cho mọi tài khoản khác — best-effort, không để lỗi gửi thông báo làm hỏng
+  // việc đã đăng thành công vào chat (tin nhắn trong chat là phần chắc chắn phải có).
+  try {
+    const admin = createAdminClient();
+    const { data: others } = await admin.from('profiles').select('id').neq('id', session.userId);
+    if (others?.length) {
+      await sendPushToUsers(
+        others.map((p) => p.id),
+        { title: '🔔 Nhắc lịch tập', body: text, url: '/chat' }
+        // Không truyền relevantPaths để bỏ qua theo trang đang mở — khác với tin nhắn riêng (tự
+        // hiện ngay trên đúng màn hình đang mở), nhắc lịch tập là thông báo quan trọng nên cứ gửi
+        // cho chắc, dù người nhận có đang mở đúng /chat hay không.
+      );
+    }
+  } catch (err) {
+    console.error('[chat] Gửi thông báo nhắc lịch tập thất bại:', err);
+  }
+
+  revalidatePath('/chat');
+  return inserted as ChatMessage;
 }

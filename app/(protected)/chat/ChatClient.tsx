@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { ChatMessage, OnlineAccount } from '@/lib/types';
 import { compressImage } from '@/lib/imageCompress';
-import { updateMyDisplayName, uploadChatImage, deleteChatMessages, deleteAllChatMessages } from './actions';
+import { updateMyDisplayName, uploadChatImage, deleteChatMessages, deleteAllChatMessages, sendTrainingReminder } from './actions';
 import OnlineBadge from '@/components/OnlineBadge';
 
 function fmtTime(s: string) {
@@ -49,6 +49,10 @@ export default function ChatClient({
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(currentRawNickname);
   const [nameSaving, setNameSaving] = useState(false);
+
+  const [reminderOpen, setReminderOpen] = useState(false);
+  const [reminderText, setReminderText] = useState('');
+  const [reminderSending, setReminderSending] = useState(false);
 
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState('');
@@ -240,6 +244,22 @@ export default function ChatClient({
     setBusyAction(false);
   }
 
+  async function sendReminder() {
+    const content = reminderText.trim();
+    if (!content) return;
+    setReminderSending(true);
+    setError('');
+    try {
+      const inserted = await sendTrainingReminder(content);
+      setMessages((prev) => (prev.some((m) => m.id === inserted.id) ? prev : [...prev, inserted]));
+      setReminderText('');
+      setReminderOpen(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gửi lời nhắc thất bại, thử lại nhé.');
+    }
+    setReminderSending(false);
+  }
+
   async function deleteAll() {
     if (!confirm('Xoá TOÀN BỘ tin nhắn trong phòng chat chung? Không thể hoàn tác.')) return;
     setBusyAction(true);
@@ -379,6 +399,15 @@ export default function ChatClient({
               Hủy chọn
             </button>
           )}
+          {isStaff && (
+            <button
+              type="button"
+              className={`btn btn-sm ${reminderOpen ? 'btn-primary' : ''}`}
+              onClick={() => setReminderOpen((v) => !v)}
+            >
+              🔔 Nhắc lịch tập
+            </button>
+          )}
           {isAdmin && (
             <button type="button" className="btn btn-sm btn-danger" disabled={busyAction} onClick={deleteAll}>
               🗑️ Xóa toàn bộ
@@ -386,6 +415,41 @@ export default function ChatClient({
           )}
         </div>
       </div>
+
+      {reminderOpen && (
+        <div className="flex flex-col gap-2 bg-warnBg rounded-xl px-3 py-2">
+          <span className="text-xs font-bold text-warn">
+            🔔 Nhắc lịch tập — đăng vào phòng chat (tự ghim) và gửi thông báo đẩy cho tất cả thành viên khác.
+          </span>
+          <textarea
+            className="rounded-lg border border-black/15 px-3 py-2 text-sm bg-white resize-none"
+            rows={2}
+            maxLength={500}
+            placeholder="Nội dung nhắc, ví dụ: Nhắc lịch tập tối nay lúc 19h, nhớ mang đai nhé!"
+            value={reminderText}
+            disabled={reminderSending}
+            onChange={(e) => setReminderText(e.target.value)}
+          />
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              disabled={reminderSending || !reminderText.trim()}
+              onClick={sendReminder}
+            >
+              {reminderSending ? 'Đang gửi…' : 'Gửi nhắc'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={reminderSending}
+              onClick={() => { setReminderOpen(false); setReminderText(''); }}
+            >
+              Hủy
+            </button>
+          </div>
+        </div>
+      )}
 
       {editingName && (
         <div className="flex items-center gap-2 bg-black/5 rounded-xl px-3 py-2">

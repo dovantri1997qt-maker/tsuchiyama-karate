@@ -109,7 +109,6 @@ export default async function TaiKhoanPage() {
             <Link href="/quan-tri/dang-ky" className="btn btn-sm">Đăng ký mới</Link>
             <Link href="/quy" className="btn btn-sm">Quỹ</Link>
             <Link href="/thanh-vien" className="btn btn-sm">Hồ sơ thành viên</Link>
-            <Link href="/quan-tri/logo" className="btn btn-sm">🖼️ Đổi logo app</Link>
           </div>
         </section>
       )}

@@ -30,8 +30,8 @@ self.addEventListener('push', (event) => {
     Promise.all([
       self.registration.showNotification(data.title, {
         body: data.body,
-        icon: '/icon-192',
-        badge: '/icon-192',
+        icon: '/icons/icon-192.png',
+        badge: '/icons/icon-192.png',
         data: { url: data.url || '/' },
       }),
       // Hiện số trên icon app ngoài màn hình chính (giống Zalo/Messenger) — chỉ hoạt động khi web đã

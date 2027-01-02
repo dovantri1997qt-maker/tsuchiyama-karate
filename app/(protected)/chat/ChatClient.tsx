@@ -17,7 +17,7 @@ function fmtTime(s: string) {
 }
 
 export default function ChatClient({
-  initialMessages, currentUserId, currentDisplayName, currentRawNickname, currentEmail, isStaff, initialOnlineAccounts,
+  initialMessages, currentUserId, currentDisplayName, currentRawNickname, currentEmail, isStaff, isAdmin, initialOnlineAccounts,
 }: {
   initialMessages: ChatMessage[];
   currentUserId: string;
@@ -25,6 +25,9 @@ export default function ChatClient({
   currentRawNickname: string;
   currentEmail: string;
   isStaff: boolean;
+  /** Chỉ admin — dùng để giới hạn "xóa tin của người khác" / "xóa toàn bộ" (HLV không còn quyền này,
+   * chỉ được xóa tin của chính mình như thành viên thường). isStaff vẫn dùng riêng cho việc ghim tin. */
+  isAdmin: boolean;
   initialOnlineAccounts: OnlineAccount[];
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
@@ -203,7 +206,7 @@ export default function ChatClient({
   }
 
   function canDelete(m: ChatMessage) {
-    return isStaff || m.sender_id === currentUserId;
+    return isAdmin || m.sender_id === currentUserId;
   }
 
   function toggleSelected(id: string) {
@@ -376,7 +379,7 @@ export default function ChatClient({
               Hủy chọn
             </button>
           )}
-          {isStaff && (
+          {isAdmin && (
             <button type="button" className="btn btn-sm btn-danger" disabled={busyAction} onClick={deleteAll}>
               🗑️ Xóa toàn bộ
             </button>

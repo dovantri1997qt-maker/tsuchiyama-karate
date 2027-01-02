@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
-import { getSessionProfile, isStaff } from '@/lib/auth';
+import { getSessionProfile, isStaff, isAdmin } from '@/lib/auth';
 import type { ChatMessage } from '@/lib/types';
 import { getOnlineAccounts } from '@/app/actions-presence';
 import ChatClient from './ChatClient';
@@ -36,6 +36,7 @@ export default async function ChatPage() {
       currentRawNickname={session!.profile.display_name || ''}
       currentEmail={session!.profile.email || ''}
       isStaff={isStaff(session!.profile.role)}
+      isAdmin={isAdmin(session!.profile.role)}
       initialOnlineAccounts={initialOnlineAccounts}
     />
   );

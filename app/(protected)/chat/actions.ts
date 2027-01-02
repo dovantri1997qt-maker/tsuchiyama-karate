@@ -2,7 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getSessionProfile } from '@/lib/auth';
+import { getSessionProfile, isAdmin } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { deleteMediaByPublicUrls } from '@/lib/storage';
 
@@ -45,9 +45,10 @@ export async function uploadChatImage(formData: FormData) {
   return admin.storage.from('media').getPublicUrl(path).data.publicUrl;
 }
 
-/** Xóa nhiều tin nhắn đã chọn trong Chat chung — RLS (chat_delete_own_or_staff) đảm bảo chỉ xóa được
- * tin của chính mình hoặc admin/HLV mới xóa được tin người khác. .select('image_url') để biết tin nào
- * có kèm ảnh, dọn luôn ảnh đó khỏi Storage (tránh ảnh "rác" nằm lại mãi sau khi đã xóa tin nhắn). */
+/** Xóa nhiều tin nhắn đã chọn trong Chat chung — RLS (chat_delete_own_or_admin) đảm bảo ai cũng xóa
+ * được tin của chính mình, còn xóa tin của NGƯỜI KHÁC thì chỉ admin mới được phép (HLV không còn
+ * quyền này). .select('image_url') để biết tin nào có kèm ảnh, dọn luôn ảnh đó khỏi Storage — tin
+ * nhắn chat chung xóa là mất hẳn, không giữ lại gì (khác với tin nhắn riêng chỉ "ẩn"). */
 export async function deleteChatMessages(ids: string[]) {
   const session = await getSessionProfile();
   if (!session) throw new Error('Vui lòng đăng nhập.');
@@ -59,11 +60,14 @@ export async function deleteChatMessages(ids: string[]) {
   revalidatePath('/chat');
 }
 
-/** Xóa TOÀN BỘ tin nhắn trong phòng Chat chung — nút này chỉ hiện cho admin/HLV ở giao diện, và RLS
- * (is_staff()) cũng chặn lại ở tầng database nếu ai đó cố gọi hàm này mà không phải admin/HLV. */
+/** Xóa TOÀN BỘ tin nhắn trong phòng Chat chung — CHỈ ADMIN được phép (HLV và thành viên không được).
+ * Nút này chỉ hiện cho admin ở giao diện, và kiểm tra lại role ở đây (không chỉ dựa vào RLS) để chắc
+ * chắn không ai gọi thẳng action này mà né qua giao diện được. Xóa xong thì tin nhắn mất hẳn khỏi
+ * database, ảnh đính kèm cũng được dọn khỏi Storage luôn. */
 export async function deleteAllChatMessages() {
   const session = await getSessionProfile();
   if (!session) throw new Error('Vui lòng đăng nhập.');
+  if (!isAdmin(session.profile.role)) throw new Error('Chỉ admin mới được xóa toàn bộ tin nhắn.');
   const supabase = createClient();
   const { data: deleted, error } = await supabase.from('chat_messages').delete().not('id', 'is', null).select('image_url');
   if (error) throw new Error('Không thể xóa toàn bộ tin nhắn.');

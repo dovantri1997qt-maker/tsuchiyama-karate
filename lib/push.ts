@@ -1,5 +1,9 @@
 import 'server-only';
-import webpush from 'web-push';
+// Thư viện 'web-push' không có "default export" (chỉ export theo tên) — import kiểu mặc định
+// (import webpush from 'web-push') type-check được ở máy nhưng khi Next.js đóng gói thật để chạy
+// trên Vercel thì "webpush" sẽ bị undefined, gây lỗi "Cannot read properties of undefined
+// (reading 'setVapidDetails')". Phải import theo kiểu "namespace" (* as) mới đúng và chạy được.
+import * as webpush from 'web-push';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 // Cấu hình VAPID 1 lần cho cả server. Các biến môi trường này cần thêm ở Vercel

@@ -125,6 +125,16 @@ export default function ThreadClient({
           return next;
         });
       })
+      // Bắt sự kiện UPDATE (chủ yếu là read_at khi đối phương mở cuộc trò chuyện và đánh dấu đã đọc)
+      // để trạng thái "Đã xem" cập nhật ngay, không cần đợi vòng poll dự phòng bên dưới.
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'direct_messages' }, (payload) => {
+        const row = payload.new as DirectMessage;
+        const belongsHere =
+          (row.sender_id === myUserId && row.recipient_id === other.id) ||
+          (row.sender_id === other.id && row.recipient_id === myUserId);
+        if (!belongsHere) return;
+        setMessages((cur) => cur.map((m) => (m.id === row.id ? { ...m, ...row } : m)));
+      })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [myUserId, other.id]);
@@ -147,13 +157,29 @@ export default function ThreadClient({
         )
         .gt('created_at', sinceIso)
         .order('created_at', { ascending: true });
-      if (stopped || !data || !data.length) return;
-      setMessages((cur) => {
-        const ids = new Set(cur.map((m) => m.id));
-        const fresh = (data as DirectMessage[]).filter((m) => !ids.has(m.id));
-        return fresh.length ? [...cur, ...fresh] : cur;
-      });
-      if (data.some((m: any) => m.sender_id === other.id)) markThreadRead(other.id).catch(() => {});
+      if (!stopped && data && data.length) {
+        setMessages((cur) => {
+          const ids = new Set(cur.map((m) => m.id));
+          const fresh = (data as DirectMessage[]).filter((m) => !ids.has(m.id));
+          return fresh.length ? [...cur, ...fresh] : cur;
+        });
+        if (data.some((m: any) => m.sender_id === other.id)) markThreadRead(other.id).catch(() => {});
+      }
+      // Lớp dự phòng cho trạng thái "Đã xem": nếu kênh Realtime (UPDATE) bị lỡ vì lý do gì đó, vẫn
+      // tự cập nhật read_at của tin nhắn cuối cùng mình gửi sau vài giây nhờ vòng poll này.
+      const lastMine = messagesRef.current[messagesRef.current.length - 1];
+      if (!stopped && lastMine && lastMine.sender_id === myUserId && !lastMine.read_at) {
+        const { data: fresh } = await supabase
+          .from('direct_messages')
+          .select('read_at')
+          .eq('id', lastMine.id)
+          .maybeSingle();
+        if (!stopped && fresh?.read_at) {
+          setMessages((cur) =>
+            cur.map((m) => (m.id === lastMine.id ? { ...m, read_at: fresh.read_at } : m))
+          );
+        }
+      }
     }
     const id = setInterval(poll, 4000);
     return () => { stopped = true; clearInterval(id); };
@@ -291,9 +317,13 @@ export default function ThreadClient({
           </button>
         )}
         {messages.length ? (
-          messages.map((m) => {
+          messages.map((m, idx) => {
             const mine = m.sender_id === myUserId;
             const isChecked = selected.has(m.id);
+            // Trạng thái kiểu Messenger — chỉ hiện ở tin nhắn CUỐI CÙNG của mình trong cả cuộc trò
+            // chuyện (không lặp lại ở từng tin, tránh rối mắt): "Đã gửi" khi đối phương chưa đọc,
+            // "Đã xem lúc ..." kèm giờ khi đối phương đã đọc tới tin này.
+            const isLastMine = mine && idx === messages.length - 1;
             return (
               <div key={m.id} className={`flex items-start gap-2 ${mine ? 'justify-end' : 'justify-start'}`}>
                 {selectMode && mine && (
@@ -324,6 +354,11 @@ export default function ThreadClient({
                       </button>
                     )}
                   </div>
+                  {isLastMine && (
+                    <span className="text-[11px] text-ink/40">
+                      {m.read_at ? `Đã xem lúc ${fmtTime(m.read_at)}` : 'Đã gửi'}
+                    </span>
+                  )}
                 </div>
               </div>
             );

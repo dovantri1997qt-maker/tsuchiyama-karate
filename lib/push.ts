@@ -40,9 +40,13 @@ export type PushPayload = { title: string; body: string; url?: string };
 // để không bị tính nhầm "đã rời đi" khi chỉ lỡ 1 nhịp do mạng chậm.
 const ONLINE_WINDOW_MS = 45_000;
 
-/** Tài khoản có đang mở trang web trong ~45 giây gần nhất không — nếu có thì không cần gửi thông báo
- * đẩy nữa (họ đã/sẽ thấy ngay trên web rồi), tránh gửi thông báo thừa khi đang online. */
-async function isUserOnline(userId: string): Promise<boolean> {
+/** Tài khoản có đang mở ĐÚNG 1 trong các trang (path) này trong ~45 giây gần nhất không — dùng để chỉ
+ * bỏ qua thông báo đẩy khi người đó đang thật sự nhìn thấy nội dung tương ứng ngay trên web (ví dụ:
+ * đang mở đúng cuộc trò chuyện chứa tin nhắn mới), KHÔNG PHẢI hễ đang mở bất kỳ trang nào trên web là
+ * bỏ qua — nếu họ đang ở 1 trang khác (Tài liệu, Thành viên...) thì vẫn cần nhận thông báo đẩy bình
+ * thường, vì lúc đó họ không có cách nào khác để biết có tin nhắn mới. */
+async function isViewingOneOf(userId: string, paths: string[]): Promise<boolean> {
+  if (!paths.length) return false;
   try {
     const admin = createAdminClient();
     const cutoff = new Date(Date.now() - ONLINE_WINDOW_MS).toISOString();
@@ -50,6 +54,7 @@ async function isUserOnline(userId: string): Promise<boolean> {
       .from('presence')
       .select('session_id')
       .eq('user_id', userId)
+      .in('path', paths)
       .gte('last_seen', cutoff)
       .limit(1);
     return !!(data && data.length);
@@ -58,17 +63,26 @@ async function isUserOnline(userId: string): Promise<boolean> {
   }
 }
 
-/** Gửi 1 thông báo đẩy tới MỌI thiết bị đã đăng ký của 1 tài khoản — NHƯNG bỏ qua nếu người đó
- * đang online (đang mở trang web), để tránh vừa thấy tin nhắn trên web vừa bị điện thoại rung báo.
- * Không bao giờ ném lỗi ra ngoài — nếu gửi thất bại (chưa cấu hình VAPID, hết hạn đăng ký...)
- * thì chỉ bỏ qua, không được làm hỏng hành động chính (gửi tin nhắn, đăng bài...). */
-export async function sendPushToUser(userId: string, payload: PushPayload): Promise<void> {
+export type SendPushOptions = {
+  /** Các đường dẫn (path) mà nếu người nhận đang MỞ ĐÚNG 1 trong số đó thì bỏ qua gửi thông báo đẩy,
+   * vì nội dung đã/sẽ tự hiện ra ngay trên trang đó rồi (ví dụ: trang của đúng cuộc trò chuyện này).
+   * Bỏ trống (mặc định) = luôn gửi, không bỏ qua — dùng cho nội dung không có cách nào tự hiện ra
+   * ngay trên web (ví dụ: bài đăng Bảng tin, trang danh sách không tự cập nhật theo thời gian thực). */
+  relevantPaths?: string[];
+};
+
+/** Gửi 1 thông báo đẩy tới MỌI thiết bị đã đăng ký của 1 tài khoản — bỏ qua CHỈ KHI người đó đang mở
+ * đúng trang liên quan (xem relevantPaths), để tránh vừa thấy tin nhắn trên web vừa bị điện thoại rung
+ * báo, nhưng vẫn báo bình thường nếu họ đang ở trang khác trên web. Không bao giờ ném lỗi ra ngoài —
+ * nếu gửi thất bại (chưa cấu hình VAPID, hết hạn đăng ký...) thì chỉ bỏ qua, không được làm hỏng hành
+ * động chính (gửi tin nhắn, đăng bài...). */
+export async function sendPushToUser(userId: string, payload: PushPayload, options?: SendPushOptions): Promise<void> {
   try {
     if (!ensureConfigured()) {
       console.error('[push] Bỏ qua gửi thông báo — VAPID chưa cấu hình được (thiếu biến môi trường hoặc key sai định dạng).');
       return;
     }
-    if (await isUserOnline(userId)) return;
+    if (options?.relevantPaths?.length && (await isViewingOneOf(userId, options.relevantPaths))) return;
     const admin = createAdminClient();
     const { data: subs, error: fetchErr } = await admin
       .from('push_subscriptions')
@@ -105,7 +119,7 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
 }
 
 /** Gửi thông báo tới NHIỀU tài khoản cùng lúc (ví dụ: mọi người khi có bài Bảng tin mới). */
-export async function sendPushToUsers(userIds: string[], payload: PushPayload): Promise<void> {
+export async function sendPushToUsers(userIds: string[], payload: PushPayload, options?: SendPushOptions): Promise<void> {
   const unique = Array.from(new Set(userIds));
-  await Promise.all(unique.map((id) => sendPushToUser(id, payload)));
+  await Promise.all(unique.map((id) => sendPushToUser(id, payload, options)));
 }

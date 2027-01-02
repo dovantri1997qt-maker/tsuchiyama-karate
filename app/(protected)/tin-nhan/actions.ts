@@ -71,11 +71,18 @@ export async function sendDirectMessage(recipientId: string, formData: FormData)
   // không phải chờ — request trả lời ngay sau khi tin nhắn đã lưu xong.
   const senderName = session.profile.display_name || 'Một thành viên';
   waitUntil(
-    sendPushToUser(recipientId, {
-      title: `Tin nhắn mới từ ${senderName}`,
-      body: content ? content.slice(0, 120) : 'Đã gửi một ảnh',
-      url: `/tin-nhan/${session.userId}`,
-    })
+    sendPushToUser(
+      recipientId,
+      {
+        title: `Tin nhắn mới từ ${senderName}`,
+        body: content ? content.slice(0, 120) : 'Đã gửi một ảnh',
+        url: `/tin-nhan/${session.userId}`,
+      },
+      // Chỉ bỏ qua thông báo đẩy nếu người nhận đang mở ĐÚNG trang trò chuyện với mình (sẽ tự thấy
+      // tin nhắn ngay). Nếu họ đang ở trang khác trên web (Tài liệu, Thành viên...) vẫn phải báo,
+      // vì lúc đó họ không có cách nào khác để biết có tin nhắn mới.
+      { relevantPaths: [`/tin-nhan/${session.userId}`] }
+    )
   );
 
   return inserted;

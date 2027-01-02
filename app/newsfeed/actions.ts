@@ -6,6 +6,7 @@ import { getSessionProfile } from '@/lib/auth';
 import type { PostBlock } from '@/lib/types';
 import { revalidatePath } from 'next/cache';
 import { sendPushToUsers } from '@/lib/push';
+import { waitUntil } from '@vercel/functions';
 
 /** Đăng bài mới lên Bảng tin — bất kỳ tài khoản nào đã đăng nhập (không riêng admin/HLV).
  * Nội dung dạng "blocks" (nhiều đoạn văn/ảnh theo thứ tự kéo-thả), giống trang Hoạt động.
@@ -56,11 +57,14 @@ export async function createNewsfeedPost(formData: FormData) {
   revalidatePath('/newsfeed');
 
   // Báo cho mọi tài khoản khác (trừ người vừa đăng) biết có bài mới trên Bảng tin.
+  // Chạy ở "nền" (waitUntil) — không làm chậm việc đăng bài.
   const { data: others } = await admin.from('profiles').select('id').neq('id', session.userId);
   if (others?.length) {
-    await sendPushToUsers(
-      others.map((p) => p.id),
-      { title: 'Bài viết mới trên Bảng tin', body: title, url: `/newsfeed/${inserted.id}` }
+    waitUntil(
+      sendPushToUsers(
+        others.map((p) => p.id),
+        { title: 'Bài viết mới trên Bảng tin', body: title, url: `/newsfeed/${inserted.id}` }
+      )
     );
   }
 }

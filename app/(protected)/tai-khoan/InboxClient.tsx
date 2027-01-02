@@ -291,13 +291,16 @@ export default function InboxClient({
                 )}
               </>
             );
+            // Tin chưa đọc: hộp đậm hơn 1 chút (nền + viền ngả màu navy nhẹ) để dễ nhận ra ngay trong
+            // danh sách — tin đã đọc giữ nguyên như cũ (nền trắng bình thường).
+            const unreadBoxClass = c.unreadCount > 0 ? 'bg-navy/[0.06] border-navy/25' : '';
             return selectMode ? (
               <div
                 key={c.otherId}
                 role="button"
                 tabIndex={0}
                 onClick={() => toggleSelected(c.otherId)}
-                className={`card flex items-center gap-3 cursor-pointer transition ${isChecked ? 'ring-2 ring-navy' : ''}`}
+                className={`card flex items-center gap-3 cursor-pointer transition ${unreadBoxClass} ${isChecked ? 'ring-2 ring-navy' : ''}`}
               >
                 {row}
               </div>
@@ -305,7 +308,7 @@ export default function InboxClient({
               <Link
                 key={c.otherId}
                 href={`/tin-nhan/${c.otherId}`}
-                className="card flex items-center gap-3 hover:-translate-y-0.5 transition"
+                className={`card flex items-center gap-3 hover:-translate-y-0.5 transition ${unreadBoxClass}`}
               >
                 {row}
               </Link>

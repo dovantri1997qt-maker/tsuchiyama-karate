@@ -34,7 +34,29 @@ function ensureConfigured() {
 
 export type PushPayload = { title: string; body: string; url?: string };
 
-/** Gửi 1 thông báo đẩy tới MỌI thiết bị đã đăng ký của 1 tài khoản.
+// Phải khớp với ONLINE_WINDOW_MS trong app/actions-presence.ts (cùng định nghĩa "đang online").
+const ONLINE_WINDOW_MS = 2 * 60_000;
+
+/** Tài khoản có đang mở trang web trong ~2 phút gần nhất không — nếu có thì không cần gửi thông báo
+ * đẩy nữa (họ đã/sẽ thấy ngay trên web rồi), tránh gửi thông báo thừa khi đang online. */
+async function isUserOnline(userId: string): Promise<boolean> {
+  try {
+    const admin = createAdminClient();
+    const cutoff = new Date(Date.now() - ONLINE_WINDOW_MS).toISOString();
+    const { data } = await admin
+      .from('presence')
+      .select('session_id')
+      .eq('user_id', userId)
+      .gte('last_seen', cutoff)
+      .limit(1);
+    return !!(data && data.length);
+  } catch {
+    return false; // không chắc chắn được thì cứ gửi thông báo, an toàn hơn là im lặng bỏ qua.
+  }
+}
+
+/** Gửi 1 thông báo đẩy tới MỌI thiết bị đã đăng ký của 1 tài khoản — NHƯNG bỏ qua nếu người đó
+ * đang online (đang mở trang web), để tránh vừa thấy tin nhắn trên web vừa bị điện thoại rung báo.
  * Không bao giờ ném lỗi ra ngoài — nếu gửi thất bại (chưa cấu hình VAPID, hết hạn đăng ký...)
  * thì chỉ bỏ qua, không được làm hỏng hành động chính (gửi tin nhắn, đăng bài...). */
 export async function sendPushToUser(userId: string, payload: PushPayload): Promise<void> {
@@ -43,6 +65,7 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
       console.error('[push] Bỏ qua gửi thông báo — VAPID chưa cấu hình được (thiếu biến môi trường hoặc key sai định dạng).');
       return;
     }
+    if (await isUserOnline(userId)) return;
     const admin = createAdminClient();
     const { data: subs, error: fetchErr } = await admin
       .from('push_subscriptions')

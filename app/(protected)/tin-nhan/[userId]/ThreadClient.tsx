@@ -32,6 +32,11 @@ export default function ThreadClient({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<DirectMessage[]>(initialMessages);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -64,6 +69,36 @@ export default function ThreadClient({
       })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
+  }, [myUserId, other.id]);
+
+  // Lớp "dự phòng" — cứ vài giây tự kiểm tra có tin nhắn mới chưa, phòng khi kênh realtime ở trên
+  // bị trục trặc (mạng, trình duyệt...). Nhờ vậy tin nhắn mới luôn hiện ra trong vài giây, không cần
+  // bấm tải lại trang nữa.
+  useEffect(() => {
+    const supabase = createClient();
+    let stopped = false;
+    async function poll() {
+      if (stopped || document.visibilityState === 'hidden') return;
+      const last = messagesRef.current[messagesRef.current.length - 1];
+      const sinceIso = last?.created_at || new Date(0).toISOString();
+      const { data } = await supabase
+        .from('direct_messages')
+        .select('*')
+        .or(
+          `and(sender_id.eq.${myUserId},recipient_id.eq.${other.id}),and(sender_id.eq.${other.id},recipient_id.eq.${myUserId})`
+        )
+        .gt('created_at', sinceIso)
+        .order('created_at', { ascending: true });
+      if (stopped || !data || !data.length) return;
+      setMessages((cur) => {
+        const ids = new Set(cur.map((m) => m.id));
+        const fresh = (data as DirectMessage[]).filter((m) => !ids.has(m.id));
+        return fresh.length ? [...cur, ...fresh] : cur;
+      });
+      if (data.some((m: any) => m.sender_id === other.id)) markThreadRead(other.id).catch(() => {});
+    }
+    const id = setInterval(poll, 4000);
+    return () => { stopped = true; clearInterval(id); };
   }, [myUserId, other.id]);
 
   async function handleFile(f: File) {

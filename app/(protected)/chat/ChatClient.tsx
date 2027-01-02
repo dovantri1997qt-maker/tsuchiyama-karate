@@ -54,6 +54,11 @@ export default function ChatClient({
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const supabase = useMemo(() => createClient(), []);
+  const messagesRef = useRef<ChatMessage[]>(initialMessages);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   // Theo dõi tin nhắn mới / cập nhật (ghim) / xoá gần như ngay lập tức bằng Supabase Realtime.
   useEffect(() => {
@@ -82,6 +87,31 @@ export default function ChatClient({
     return () => {
       supabase.removeChannel(channel);
     };
+  }, [supabase]);
+
+  // Lớp "dự phòng" — cứ vài giây tự kiểm tra có tin nhắn mới chưa, phòng khi kênh realtime ở trên
+  // bị trục trặc (mạng, trình duyệt...). Nhờ vậy tin nhắn mới luôn hiện ra trong vài giây, không cần
+  // bấm tải lại trang nữa.
+  useEffect(() => {
+    let stopped = false;
+    async function poll() {
+      if (stopped || document.visibilityState === 'hidden') return;
+      const last = messagesRef.current[messagesRef.current.length - 1];
+      const sinceIso = last?.created_at || new Date(0).toISOString();
+      const { data } = await supabase
+        .from('chat_messages')
+        .select('*')
+        .gt('created_at', sinceIso)
+        .order('created_at', { ascending: true });
+      if (stopped || !data || !data.length) return;
+      setMessages((prev) => {
+        const ids = new Set(prev.map((m) => m.id));
+        const fresh = (data as ChatMessage[]).filter((m) => !ids.has(m.id));
+        return fresh.length ? [...prev, ...fresh] : prev;
+      });
+    }
+    const id = setInterval(poll, 4000);
+    return () => { stopped = true; clearInterval(id); };
   }, [supabase]);
 
   useEffect(() => {

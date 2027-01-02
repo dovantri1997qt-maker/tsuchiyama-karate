@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { ChatMessage, OnlineAccount } from '@/lib/types';
 import { compressImage } from '@/lib/imageCompress';
-import { updateMyDisplayName, uploadChatImage } from './actions';
+import { updateMyDisplayName, uploadChatImage, deleteChatMessages, deleteAllChatMessages } from './actions';
 import OnlineBadge from '@/components/OnlineBadge';
 
 function fmtTime(s: string) {
@@ -226,29 +226,30 @@ export default function ChatClient({
     setBusyAction(true);
     setError('');
     const ids = Array.from(selected);
-    const { error: delError } = await supabase.from('chat_messages').delete().in('id', ids);
-    setBusyAction(false);
-    if (delError) {
+    try {
+      // Qua server action (thay vì xóa trực tiếp ở trình duyệt) để dọn luôn ảnh đính kèm khỏi Storage.
+      await deleteChatMessages(ids);
+      setMessages((prev) => prev.filter((m) => !selected.has(m.id)));
+      setSelected(new Set());
+    } catch {
       setError('Xoá tin nhắn đã chọn thất bại, thử lại nhé.');
-      return;
     }
-    setMessages((prev) => prev.filter((m) => !selected.has(m.id)));
-    setSelected(new Set());
+    setBusyAction(false);
   }
 
   async function deleteAll() {
     if (!confirm('Xoá TOÀN BỘ tin nhắn trong phòng chat chung? Không thể hoàn tác.')) return;
     setBusyAction(true);
     setError('');
-    const { error: delError } = await supabase.from('chat_messages').delete().not('id', 'is', null);
-    setBusyAction(false);
-    if (delError) {
+    try {
+      await deleteAllChatMessages();
+      setMessages([]);
+      setSelected(new Set());
+      exitSelectMode();
+    } catch {
       setError('Xoá toàn bộ tin nhắn thất bại, thử lại nhé.');
-      return;
     }
-    setMessages([]);
-    setSelected(new Set());
-    exitSelectMode();
+    setBusyAction(false);
   }
 
   async function togglePin(m: ChatMessage) {

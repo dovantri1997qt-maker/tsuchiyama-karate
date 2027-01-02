@@ -7,6 +7,7 @@ import { revalidatePath } from 'next/cache';
 import { DM_MESSAGE_LIMIT } from '@/lib/dmLimit';
 import { sendPushToUser } from '@/lib/push';
 import { waitUntil } from '@vercel/functions';
+import { deleteMediaByPublicUrls } from '@/lib/storage';
 
 const MAX_IMAGE_BYTES = 6 * 1024 * 1024; // ảnh đã nén ở trình duyệt nên thường nhỏ hơn nhiều.
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
@@ -107,13 +108,16 @@ export async function getUnreadDmCount(): Promise<number> {
   return count || 0;
 }
 
-/** Thu hồi 1 tin nhắn — RLS cho phép người gửi, người nhận, hoặc admin/HLV. */
+/** Thu hồi 1 tin nhắn — RLS cho phép người gửi, người nhận, hoặc admin/HLV.
+ * .select('image_url') sau delete để biết tin đó có kèm ảnh không, rồi dọn luôn ảnh đó khỏi Storage
+ * (tránh ảnh "rác" nằm lại mãi sau khi tin nhắn đã bị xóa). */
 export async function deleteDirectMessage(id: string, otherUserId: string) {
   const session = await getSessionProfile();
   if (!session) throw new Error('Vui lòng đăng nhập.');
   const supabase = createClient();
-  const { error } = await supabase.from('direct_messages').delete().eq('id', id);
+  const { data: deleted, error } = await supabase.from('direct_messages').delete().eq('id', id).select('image_url');
   if (error) throw new Error('Không thể xoá tin nhắn này.');
+  await deleteMediaByPublicUrls((deleted || []).map((r) => r.image_url));
   revalidatePath(`/tin-nhan/${otherUserId}`);
   revalidatePath('/tai-khoan');
 }
@@ -124,8 +128,9 @@ export async function deleteManyDirectMessages(ids: string[], otherUserId: strin
   if (!session) throw new Error('Vui lòng đăng nhập.');
   if (!ids.length) return;
   const supabase = createClient();
-  const { error } = await supabase.from('direct_messages').delete().in('id', ids);
+  const { data: deleted, error } = await supabase.from('direct_messages').delete().in('id', ids).select('image_url');
   if (error) throw new Error('Không thể xóa các tin nhắn đã chọn.');
+  await deleteMediaByPublicUrls((deleted || []).map((r) => r.image_url));
   revalidatePath(`/tin-nhan/${otherUserId}`);
   revalidatePath('/tai-khoan');
 }
@@ -135,10 +140,12 @@ export async function clearAllDirectMessages() {
   const session = await getSessionProfile();
   if (!session) throw new Error('Vui lòng đăng nhập.');
   const supabase = createClient();
-  const { error } = await supabase
+  const { data: deleted, error } = await supabase
     .from('direct_messages')
     .delete()
-    .or(`sender_id.eq.${session.userId},recipient_id.eq.${session.userId}`);
+    .or(`sender_id.eq.${session.userId},recipient_id.eq.${session.userId}`)
+    .select('image_url');
   if (error) throw new Error('Không thể xóa hộp thư.');
+  await deleteMediaByPublicUrls((deleted || []).map((r) => r.image_url));
   revalidatePath('/tai-khoan');
 }

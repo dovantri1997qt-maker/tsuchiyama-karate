@@ -1,8 +1,10 @@
 'use server';
 
+import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getSessionProfile } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
+import { deleteMediaByPublicUrls } from '@/lib/storage';
 
 const MAX_NAME_LEN = 30;
 const MAX_IMAGE_BYTES = 6 * 1024 * 1024; // chốt chặn an toàn — ảnh đã nén ở trình duyệt nên thường nhỏ hơn nhiều.
@@ -41,4 +43,30 @@ export async function uploadChatImage(formData: FormData) {
   if (upErr) throw new Error('Tải ảnh lên thất bại: ' + upErr.message);
 
   return admin.storage.from('media').getPublicUrl(path).data.publicUrl;
+}
+
+/** Xóa nhiều tin nhắn đã chọn trong Chat chung — RLS (chat_delete_own_or_staff) đảm bảo chỉ xóa được
+ * tin của chính mình hoặc admin/HLV mới xóa được tin người khác. .select('image_url') để biết tin nào
+ * có kèm ảnh, dọn luôn ảnh đó khỏi Storage (tránh ảnh "rác" nằm lại mãi sau khi đã xóa tin nhắn). */
+export async function deleteChatMessages(ids: string[]) {
+  const session = await getSessionProfile();
+  if (!session) throw new Error('Vui lòng đăng nhập.');
+  if (!ids.length) return;
+  const supabase = createClient();
+  const { data: deleted, error } = await supabase.from('chat_messages').delete().in('id', ids).select('image_url');
+  if (error) throw new Error('Không thể xóa các tin nhắn đã chọn.');
+  await deleteMediaByPublicUrls((deleted || []).map((r) => r.image_url));
+  revalidatePath('/chat');
+}
+
+/** Xóa TOÀN BỘ tin nhắn trong phòng Chat chung — nút này chỉ hiện cho admin/HLV ở giao diện, và RLS
+ * (is_staff()) cũng chặn lại ở tầng database nếu ai đó cố gọi hàm này mà không phải admin/HLV. */
+export async function deleteAllChatMessages() {
+  const session = await getSessionProfile();
+  if (!session) throw new Error('Vui lòng đăng nhập.');
+  const supabase = createClient();
+  const { data: deleted, error } = await supabase.from('chat_messages').delete().not('id', 'is', null).select('image_url');
+  if (error) throw new Error('Không thể xóa toàn bộ tin nhắn.');
+  await deleteMediaByPublicUrls((deleted || []).map((r) => r.image_url));
+  revalidatePath('/chat');
 }

@@ -170,8 +170,48 @@ export async function clearConversationsForMe(otherUserIds: string[]) {
     { onConflict: 'user_id,other_user_id' }
   );
   if (error) throw new Error('Không thể ẩn (các) cuộc trò chuyện đã chọn.');
+
+  // Nếu NGƯỜI KIA cũng đã từng tự xóa (các) cuộc trò chuyện này — tức là cả 2 bên đều không còn cần
+  // tới những tin nhắn cũ đó nữa — dọn luôn THẬT khỏi database (và dọn ảnh theo), giải phóng dung
+  // lượng cho cả 2 người.
+  await purgeMutuallyClearedMessages(session.userId, ids);
+
   revalidatePath('/tai-khoan');
   ids.forEach((id) => revalidatePath(`/tin-nhan/${id}`));
+}
+
+/** Dọn THẬT các tin nhắn mà CẢ HAI bên đều đã tự ẩn (xóa cuộc trò chuyện) — chỉ xóa đúng phần giao
+ * nhau (tin cũ hơn mốc ẩn NHỎ HƠN trong 2 mốc của 2 người), để không bao giờ lỡ xóa mất tin mà 1
+ * trong 2 bên vẫn còn đang xem được. Dùng admin client vì cần xóa được cả tin do người kia gửi —
+ * an toàn vì mỗi người CHỈ tự đặt được mốc ẩn của chính mình (bảo vệ bởi RLS ở dm_clears), nên đây
+ * là xóa theo sự đồng thuận thật sự của cả 2 bên, không phải 1 người đơn phương xóa tin người kia.
+ * Không bao giờ ném lỗi ra ngoài — dọn thất bại thì bỏ qua, không ảnh hưởng việc ẩn (đã xong ở trên). */
+async function purgeMutuallyClearedMessages(myUserId: string, otherIds: string[]) {
+  try {
+    const admin = createAdminClient();
+    const [{ data: mine }, { data: theirs }] = await Promise.all([
+      admin.from('dm_clears').select('other_user_id, cleared_before').eq('user_id', myUserId).in('other_user_id', otherIds),
+      admin.from('dm_clears').select('user_id, cleared_before').in('user_id', otherIds).eq('other_user_id', myUserId),
+    ]);
+    const theirMap = new Map((theirs || []).map((r) => [r.user_id, r.cleared_before]));
+
+    for (const row of mine || []) {
+      const theirCleared = theirMap.get(row.other_user_id);
+      if (!theirCleared) continue; // người kia chưa từng xóa cuộc trò chuyện này — chưa dọn được.
+      const purgeBefore = row.cleared_before < theirCleared ? row.cleared_before : theirCleared;
+      const { data: purged } = await admin
+        .from('direct_messages')
+        .delete()
+        .or(
+          `and(sender_id.eq.${myUserId},recipient_id.eq.${row.other_user_id}),and(sender_id.eq.${row.other_user_id},recipient_id.eq.${myUserId})`
+        )
+        .lte('created_at', purgeBefore)
+        .select('image_url');
+      await deleteMediaByPublicUrls((purged || []).map((r) => r.image_url));
+    }
+  } catch (err) {
+    console.error('[dm] Dọn tin nhắn đã ẩn cả 2 bên thất bại:', err);
+  }
 }
 
 /** Xóa sạch toàn bộ hộp thư (mọi cuộc trò chuyện) của chính mình — dùng khi hộp thư đã đầy. */

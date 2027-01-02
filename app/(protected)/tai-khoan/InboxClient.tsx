@@ -52,7 +52,31 @@ export default function InboxClient({
     });
   }
 
-  const usage = messages.length;
+  const contactsById = useMemo(() => {
+    const m = new Map<string, PublicProfile>();
+    contacts.forEach((c) => m.set(c.id, c));
+    return m;
+  }, [contacts]);
+
+  const clearedBeforeMap = useMemo(() => {
+    const map = new Map<string, string>();
+    clears.forEach((c) => map.set(c.other_user_id, c.cleared_before));
+    return map;
+  }, [clears]);
+
+  // Tin đã bị CHÍNH MÌNH "xóa cuộc trò chuyện" (ẩn tới 1 mốc thời gian, kiểu Zalo/Messenger) thì bỏ
+  // qua — KHÔNG TÍNH vào dung lượng hộp thư của mình nữa (dù bên kia chưa xóa, tin vẫn còn thật
+  // trong database cho họ xem, nhưng không còn tính vào giới hạn của MÌNH). Nhờ vậy xóa cuộc trò
+  // chuyện giúp dung lượng giảm ngay, không cần chờ bên kia đồng ý.
+  const visibleMessages = useMemo(() => {
+    return messages.filter((m) => {
+      const otherId = m.sender_id === myUserId ? m.recipient_id : m.sender_id;
+      const clearedBefore = clearedBeforeMap.get(otherId);
+      return !(clearedBefore && m.created_at <= clearedBefore);
+    });
+  }, [messages, myUserId, clearedBeforeMap]);
+
+  const usage = visibleMessages.length;
   const isFull = usage >= DM_MESSAGE_LIMIT;
   const usagePct = Math.min(100, Math.round((usage / DM_MESSAGE_LIMIT) * 100));
 
@@ -67,28 +91,11 @@ export default function InboxClient({
       }
     });
 
-  const contactsById = useMemo(() => {
-    const m = new Map<string, PublicProfile>();
-    contacts.forEach((c) => m.set(c.id, c));
-    return m;
-  }, [contacts]);
-
-  const clearedBeforeMap = useMemo(() => {
-    const map = new Map<string, string>();
-    clears.forEach((c) => map.set(c.other_user_id, c.cleared_before));
-    return map;
-  }, [clears]);
-
   // messages đã sắp xếp mới nhất trước → tin đầu tiên gặp của mỗi "người kia" chính là tin mới nhất.
-  // Tin đã bị chính mình "xóa cuộc trò chuyện" (ẩn tới 1 mốc thời gian, kiểu Zalo/Messenger) thì bỏ qua
-  // ở ĐÂY — CHỈ ảnh hưởng danh sách hiển thị, không đụng tới "usage" (dung lượng hộp thư) ở trên, vì
-  // tin nhắn đó vẫn còn nguyên trong database, chỉ là ẩn khỏi màn hình của mình.
   const conversations = useMemo(() => {
     const map = new Map<string, Conversation>();
-    for (const m of messages) {
+    for (const m of visibleMessages) {
       const otherId = m.sender_id === myUserId ? m.recipient_id : m.sender_id;
-      const clearedBefore = clearedBeforeMap.get(otherId);
-      if (clearedBefore && m.created_at <= clearedBefore) continue;
       const isUnreadToMe = m.recipient_id === myUserId && !m.read_at;
       const existing = map.get(otherId);
       if (!existing) {
@@ -98,7 +105,7 @@ export default function InboxClient({
       }
     }
     return Array.from(map.values());
-  }, [messages, myUserId, clearedBeforeMap]);
+  }, [visibleMessages, myUserId]);
 
   const filteredContacts = useMemo(() => {
     const needle = normalizeSearch(pickerQuery).trim();
@@ -226,8 +233,8 @@ export default function InboxClient({
       {isFull && (
         <div className="card bg-dangerBg border border-danger/30 flex flex-col sm:flex-row sm:items-center gap-2 justify-between">
           <p className="text-sm text-danger">
-            Hộp thư của bạn đã đầy ({DM_MESSAGE_LIMIT} tin nhắn). Hãy chọn nhiều tin trong từng cuộc trò chuyện để xóa bớt,
-            hoặc xóa toàn bộ hộp thư bên dưới trước khi gửi tiếp.
+            Hộp thư của bạn đã đầy ({DM_MESSAGE_LIMIT} tin nhắn). Cách nhanh nhất: xóa bớt cuộc trò chuyện ở danh sách bên dưới
+            (giảm dung lượng ngay, không ảnh hưởng người kia) — hoặc xóa toàn bộ hộp thư ở nút bên cạnh trước khi gửi tiếp.
           </p>
           <button type="button" className="btn btn-danger flex-none" disabled={pending} onClick={handleClearAll}>
             {pending ? 'Đang xóa…' : '🗑️ Xóa tất cả tin nhắn'}

@@ -12,6 +12,30 @@ import { deleteMediaByPublicUrls } from '@/lib/storage';
 const MAX_IMAGE_BYTES = 6 * 1024 * 1024; // ảnh đã nén ở trình duyệt nên thường nhỏ hơn nhiều.
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
+/** Đếm dung lượng hộp thư THEO ĐÚNG NGƯỜI ĐÓ: số tin nhắn họ còn đang xem được (sender/recipient =
+ * họ), TRỪ những tin họ đã tự "xóa cuộc trò chuyện" (ẩn). Ý tưởng: xóa cuộc trò chuyện giúp dung
+ * lượng của MÌNH giảm ngay lập tức, không cần chờ bên kia có đồng ý xóa hay không — tin nhắn vẫn còn
+ * thật trong database cho bên kia xem (nếu họ chưa xóa), nhưng không còn tính vào giới hạn của người
+ * đã xóa nữa. Chỉ khi CẢ HAI cùng xóa thì mới bị dọn thật khỏi database (purgeMutuallyClearedMessages). */
+async function countVisibleDirectMessages(supabase: ReturnType<typeof createClient>, userId: string): Promise<number> {
+  const [{ data: clears }, { data: rows }] = await Promise.all([
+    supabase.from('dm_clears').select('other_user_id, cleared_before').eq('user_id', userId),
+    supabase
+      .from('direct_messages')
+      .select('sender_id, recipient_id, created_at')
+      .or(`sender_id.eq.${userId},recipient_id.eq.${userId}`),
+  ]);
+  const clearedMap = new Map((clears || []).map((c) => [c.other_user_id, c.cleared_before]));
+  let count = 0;
+  for (const r of rows || []) {
+    const otherId = r.sender_id === userId ? r.recipient_id : r.sender_id;
+    const clearedBefore = clearedMap.get(otherId);
+    if (clearedBefore && r.created_at <= clearedBefore) continue;
+    count++;
+  }
+  return count;
+}
+
 /** Gửi 1 tin nhắn riêng cho 1 tài khoản khác. Ảnh (nếu có) đã được nén sẵn ở trình duyệt. */
 export async function sendDirectMessage(recipientId: string, formData: FormData) {
   const session = await getSessionProfile();
@@ -37,15 +61,12 @@ export async function sendDirectMessage(recipientId: string, formData: FormData)
 
   const supabase = createClient();
 
-  // Giới hạn dung lượng hộp thư của từng tài khoản: đếm tổng số tin (gửi + nhận) của NGƯỜI GỬI.
-  // Đầy thì chặn gửi tiếp, yêu cầu tự dọn bớt (xóa tất cả hoặc chọn nhiều tin để xóa).
-  const { count: mineCount } = await supabase
-    .from('direct_messages')
-    .select('id', { count: 'exact', head: true })
-    .or(`sender_id.eq.${session.userId},recipient_id.eq.${session.userId}`);
-  if ((mineCount || 0) >= DM_MESSAGE_LIMIT) {
+  // Giới hạn dung lượng hộp thư của NGƯỜI GỬI — tính theo tin nhắn họ còn xem được (xem
+  // countVisibleDirectMessages ở trên). Đầy thì chặn gửi tiếp, yêu cầu tự dọn bớt.
+  const mineCount = await countVisibleDirectMessages(supabase, session.userId);
+  if (mineCount >= DM_MESSAGE_LIMIT) {
     throw new Error(
-      `Hộp thư của bạn đã đầy (tối đa ${DM_MESSAGE_LIMIT} tin nhắn). Vui lòng xóa bớt tin nhắn (chọn nhiều tin để xóa, hoặc xóa tất cả trong trang Tài khoản) trước khi gửi tiếp.`
+      `Hộp thư của bạn đã đầy (tối đa ${DM_MESSAGE_LIMIT} tin nhắn). Vui lòng xóa bớt cuộc trò chuyện (trang Tài khoản) hoặc xóa bớt tin nhắn trước khi gửi tiếp.`
     );
   }
 

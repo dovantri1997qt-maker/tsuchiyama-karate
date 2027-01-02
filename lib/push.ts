@@ -34,10 +34,13 @@ function ensureConfigured() {
 
 export type PushPayload = { title: string; body: string; url?: string };
 
-// Phải khớp với ONLINE_WINDOW_MS trong app/actions-presence.ts (cùng định nghĩa "đang online").
-const ONLINE_WINDOW_MS = 2 * 60_000;
+// Riêng cho việc gửi thông báo đẩy — cố ý NGẮN hơn mốc 2 phút ở app/actions-presence.ts (mốc đó
+// dùng để hiện huy hiệu "đang online", không cần chính xác theo giây). Ở đây cần nhạy hơn: rời trang
+// xong là phải sớm nhận được thông báo, nhưng vẫn phải đủ dư so với nhịp báo "còn mở trang" (20 giây)
+// để không bị tính nhầm "đã rời đi" khi chỉ lỡ 1 nhịp do mạng chậm.
+const ONLINE_WINDOW_MS = 45_000;
 
-/** Tài khoản có đang mở trang web trong ~2 phút gần nhất không — nếu có thì không cần gửi thông báo
+/** Tài khoản có đang mở trang web trong ~45 giây gần nhất không — nếu có thì không cần gửi thông báo
  * đẩy nữa (họ đã/sẽ thấy ngay trên web rồi), tránh gửi thông báo thừa khi đang online. */
 async function isUserOnline(userId: string): Promise<boolean> {
   try {

@@ -9,12 +9,21 @@ const PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY;
 const SUBJECT = process.env.VAPID_SUBJECT || 'mailto:admin@tsuchiyama-karate.com';
 
 let configured = false;
+let configFailed = false;
 function ensureConfigured() {
   if (configured) return true;
+  if (configFailed) return false; // đã thử và lỗi 1 lần — không thử lại liên tục mỗi request.
   if (!PUBLIC_KEY || !PRIVATE_KEY) return false;
-  webpush.setVapidDetails(SUBJECT, PUBLIC_KEY, PRIVATE_KEY);
-  configured = true;
-  return true;
+  try {
+    webpush.setVapidDetails(SUBJECT, PUBLIC_KEY, PRIVATE_KEY);
+    configured = true;
+    return true;
+  } catch {
+    // Khóa VAPID sai định dạng (copy thiếu ký tự, dán nhầm...) — không để lỗi này làm sập
+    // hành động chính (gửi tin nhắn, đăng bài). Chỉ coi như "chưa bật được thông báo".
+    configFailed = true;
+    return false;
+  }
 }
 
 export type PushPayload = { title: string; body: string; url?: string };
@@ -23,8 +32,8 @@ export type PushPayload = { title: string; body: string; url?: string };
  * Không bao giờ ném lỗi ra ngoài — nếu gửi thất bại (chưa cấu hình VAPID, hết hạn đăng ký...)
  * thì chỉ bỏ qua, không được làm hỏng hành động chính (gửi tin nhắn, đăng bài...). */
 export async function sendPushToUser(userId: string, payload: PushPayload): Promise<void> {
-  if (!ensureConfigured()) return;
   try {
+    if (!ensureConfigured()) return;
     const admin = createAdminClient();
     const { data: subs } = await admin
       .from('push_subscriptions')

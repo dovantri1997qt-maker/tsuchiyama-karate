@@ -27,14 +27,31 @@ self.addEventListener('push', (event) => {
   }
 
   event.waitUntil(
-    self.registration.showNotification(data.title, {
-      body: data.body,
-      icon: '/icon-192',
-      badge: '/icon-192',
-      data: { url: data.url || '/' },
-    })
+    Promise.all([
+      self.registration.showNotification(data.title, {
+        body: data.body,
+        icon: '/icon-192',
+        badge: '/icon-192',
+        data: { url: data.url || '/' },
+      }),
+      // Hiện số trên icon app ngoài màn hình chính (giống Zalo/Messenger) — chỉ hoạt động khi web đã
+      // được "Thêm vào màn hình chính" và mở dạng app (standalone), không phải tab trình duyệt thường.
+      // badgeCount do server tính sẵn (tổng số tin nhắn riêng chưa đọc) gửi kèm mỗi thông báo đẩy.
+      updateBadge(data.badgeCount),
+    ])
   );
 });
+
+function updateBadge(count) {
+  if (typeof count !== 'number') return Promise.resolve();
+  try {
+    if (count > 0 && 'setAppBadge' in self.registration) return self.registration.setAppBadge(count);
+    if (count <= 0 && 'clearAppBadge' in self.registration) return self.registration.clearAppBadge();
+  } catch {
+    // trình duyệt không hỗ trợ Badging API — bỏ qua, không ảnh hưởng việc hiện thông báo chính.
+  }
+  return Promise.resolve();
+}
 
 // Bấm vào thông báo: mở/chuyển tới tab web hiện có (nếu có) hoặc mở tab mới, tới đúng trang liên quan.
 self.addEventListener('notificationclick', (event) => {

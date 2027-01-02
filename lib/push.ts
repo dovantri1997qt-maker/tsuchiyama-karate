@@ -63,6 +63,23 @@ async function isViewingOneOf(userId: string, paths: string[]): Promise<boolean>
   }
 }
 
+/** Tổng số tin nhắn riêng CHƯA ĐỌC của 1 tài khoản — gửi kèm mỗi thông báo đẩy để Service Worker cập
+ * nhật số hiển thị trên icon app (giống Zalo/Messenger), kể cả khi không mở web (badge set được ngay
+ * trong lúc xử lý push ở service worker, không cần trang web đang mở). */
+async function getUnreadDmCountFor(userId: string): Promise<number> {
+  try {
+    const admin = createAdminClient();
+    const { count } = await admin
+      .from('direct_messages')
+      .select('id', { count: 'exact', head: true })
+      .eq('recipient_id', userId)
+      .is('read_at', null);
+    return count || 0;
+  } catch {
+    return 0; // không chắc chắn được thì thôi, không để lỗi đếm làm hỏng việc gửi thông báo chính.
+  }
+}
+
 export type SendPushOptions = {
   /** Các đường dẫn (path) mà nếu người nhận đang MỞ ĐÚNG 1 trong số đó thì bỏ qua gửi thông báo đẩy,
    * vì nội dung đã/sẽ tự hiện ra ngay trên trang đó rồi (ví dụ: trang của đúng cuộc trò chuyện này).
@@ -94,12 +111,14 @@ export async function sendPushToUser(userId: string, payload: PushPayload, optio
     }
     if (!subs || !subs.length) return;
 
+    const badgeCount = await getUnreadDmCountFor(userId);
+
     await Promise.all(
       subs.map(async (sub) => {
         try {
           await webpush.sendNotification(
             { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-            JSON.stringify(payload)
+            JSON.stringify({ ...payload, badgeCount })
           );
         } catch (err: any) {
           // 404/410 = trình duyệt đã huỷ đăng ký (gỡ app, đổi máy...) — dọn luôn bản ghi cũ.
